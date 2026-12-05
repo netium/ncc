@@ -134,6 +134,70 @@ static const char *size_suffix(unsigned size)
     return size == 1 ? "b" : (size == 2 ? "w" : (size == 4 ? "l" : "q"));
 }
 
+/* The widest move x86 can encode for the bytes that remain. */
+static unsigned chunk_size(unsigned remaining)
+{
+    if (remaining >= 8)
+        return 8;
+    if (remaining >= 4)
+        return 4;
+    if (remaining >= 2)
+        return 2;
+    return 1;
+}
+
+/* Moves n bytes between a register and memory, one encodable piece at a time.
+   Only the first piece lines up with the low bytes of the register, so the
+   others go through a shifted copy in %r10. */
+static void put_partial_mov(StrBuf *sb, const MOperand *mem, Reg reg, unsigned n, bool to_mem)
+{
+    for (unsigned off = 0; off < n;) {
+        unsigned c = chunk_size(n - off);
+        MOperand m = *mem;
+        m.disp += (int64_t)off;
+        if (to_mem) {
+            if (off == 0) {
+                sb_printf(sb, "    mov%s ", size_suffix(c));
+                put_reg(sb, reg, c);
+                sb_puts(sb, ", ");
+                put_operand(sb, &m, c);
+                sb_putc(sb, '\n');
+            } else {
+                sb_puts(sb, "    movq ");
+                put_reg(sb, reg, 8);
+                sb_puts(sb, ", %r10\n");
+                sb_printf(sb, "    shrq $%u, %%r10\n", 8 * off);
+                sb_printf(sb, "    mov%s ", size_suffix(c));
+                put_reg(sb, R10, c);
+                sb_puts(sb, ", ");
+                put_operand(sb, &m, c);
+                sb_putc(sb, '\n');
+            }
+        } else {
+            if (off == 0) {
+                sb_printf(sb, "    mov%s ", size_suffix(c));
+                put_operand(sb, &m, c);
+                sb_puts(sb, ", ");
+                put_reg(sb, reg, c);
+                sb_putc(sb, '\n');
+            } else {
+                /* a zero-extending load keeps the scratch register clean */
+                const char *ld = c == 1 ? "movzbl" : (c == 2 ? "movzwl" : (c == 4 ? "movl" : "movq"));
+                sb_printf(sb, "    %s ", ld);
+                put_operand(sb, &m, c);
+                sb_puts(sb, ", ");
+                put_reg(sb, R10, c == 8 ? 8 : 4);
+                sb_putc(sb, '\n');
+                sb_printf(sb, "    shlq $%u, %%r10\n", 8 * off);
+                sb_puts(sb, "    orq %r10, ");
+                put_reg(sb, reg, 8);
+                sb_putc(sb, '\n');
+            }
+        }
+        off += c;
+    }
+}
+
 static const char *mnemonic(MOp op, unsigned size, const MInst *in)
 {
     static char buf[24];
@@ -316,7 +380,7 @@ static void put_mov(StrBuf *sb, const MOperand *dst, const MOperand *src, unsign
 }
 
 /* Emits a set of simultaneous moves. */
-static void put_parmov(StrBuf *sb, Vec *moves, unsigned size)
+static void put_parmov(StrBuf *sb, Vec *moves, unsigned default_size)
 {
     size_t n = vec_len(moves);
     if (n == 0)
@@ -347,7 +411,7 @@ static void put_parmov(StrBuf *sb, Vec *moves, unsigned size)
                     blocked = true;
             }
             if (!blocked) {
-                put_mov(sb, &work[i].dst, &work[i].src, size);
+                put_mov(sb, &work[i].dst, &work[i].src, work[i].size ? work[i].size : default_size);
                 done[i] = true;
                 progress = true;
                 remaining--;
@@ -364,6 +428,7 @@ static void put_parmov(StrBuf *sb, Vec *moves, unsigned size)
             sb_puts(sb, "    movq ");
             put_operand(sb, &work[i].dst, 8);
             sb_puts(sb, ", %r10\n");
+            (void)default_size;
             MOperand scratch = m_reg(R10);
             for (size_t j = 0; j < n; j++)
                 if (!done[j] && operands_equal(&work[j].src, &work[i].dst))
@@ -393,16 +458,23 @@ static void put_epilogue(StrBuf *sb, const MFunc *mf)
                 continue;
             if (fr->ret_cls[k] == CLS_INTEGER) {
                 Reg r = nint++ == 0 ? RAX : RDX;
-                sb_printf(sb, "    mov%s ", size_suffix(chunk));
-                sb_printf(sb, "%lld(%%rbp), ", (long long)off);
-                put_reg(sb, r, chunk);
-                sb_putc(sb, '\n');
+                MOperand mem = m_mem(RBP, off);
+                put_partial_mov(sb, &mem, r, chunk, false);
             } else {
                 Reg r = nsse++ == 0 ? XMM0 : XMM1;
-                sb_printf(sb, "    mov%s %lld(%%rbp), ", chunk == 4 ? "ss" : "sd",
-                          (long long)off);
-                put_reg(sb, r, 8);
-                sb_putc(sb, '\n');
+                if (chunk == 4 || chunk == 8) {
+                    sb_printf(sb, "    mov%s %lld(%%rbp), ", chunk == 4 ? "ss" : "sd",
+                              (long long)off);
+                    put_reg(sb, r, 8);
+                    sb_putc(sb, '\n');
+                } else {
+                    /* move the bytes through a general register */
+                    MOperand mem = m_mem(RBP, off);
+                    put_partial_mov(sb, &mem, R10, chunk, false);
+                    sb_puts(sb, "    movq %r10, ");
+                    put_reg(sb, r, 8);
+                    sb_putc(sb, '\n');
+                }
             }
         }
     }
@@ -459,23 +531,36 @@ static void put_inst(StrBuf *sb, const MFunc *mf, const MInst *in)
         put_operand(sb, &in->dst, size);
         sb_putc(sb, '\n');
         return;
-    case M_MOVZX: {
+    case M_MOVZX:
+    case M_MOVSX: {
+        /* b holds the width of the destination */
+        bool sign = in->op == M_MOVSX;
         unsigned to = in->b.kind == MOP_IMM ? (unsigned)in->b.imm : 4;
-        const char *mn = size == 1 ? (to == 4 ? "movzbl" : "movzbq")
-                                   : (to == 4 ? "movzwl" : "movzwq");
+        unsigned dst_size = to == 4 ? 4 : 8;
+        const char *mn;
+        if (size >= 8) {
+            /* nothing to extend */
+            mn = "movq";
+            dst_size = 8;
+        } else if (size == 4) {
+            /* a 32-bit move already zero-extends; sign extension needs movslq */
+            if (sign && dst_size == 8)
+                mn = "movslq";
+            else {
+                mn = "movl";
+                dst_size = 4;
+            }
+        } else if (size == 2) {
+            mn = sign ? (dst_size == 4 ? "movswl" : "movswq")
+                      : (dst_size == 4 ? "movzwl" : "movzwq");
+        } else {
+            mn = sign ? (dst_size == 4 ? "movsbl" : "movsbq")
+                      : (dst_size == 4 ? "movzbl" : "movzbq");
+        }
         sb_printf(sb, "    %s ", mn);
         put_operand(sb, &in->a, size);
         sb_puts(sb, ", ");
-        put_operand(sb, &in->dst, to == 4 ? 4 : 8);
-        sb_putc(sb, '\n');
-        return;
-    }
-    case M_MOVSX: {
-        unsigned to = in->b.kind == MOP_IMM ? (unsigned)in->b.imm : 8;
-        sb_printf(sb, "    %s ", mnemonic(in->op, size, in));
-        put_operand(sb, &in->a, size);
-        sb_puts(sb, ", ");
-        put_operand(sb, &in->dst, to == 4 ? 4 : 8);
+        put_operand(sb, &in->dst, dst_size);
         sb_putc(sb, '\n');
         return;
     }
@@ -617,13 +702,19 @@ void emit_function(MFunc *mf, FILE *out)
             if (chunk == 0)
                 continue;
             if (fs->cls[k] == CLS_INTEGER) {
-                sb_printf(&sb, "    mov%s ", size_suffix(chunk));
-                put_reg(&sb, fs->regs[k], chunk);
-                sb_printf(&sb, ", %lld(%%rbp)\n", (long long)off);
-            } else {
+                MOperand mem = m_mem(RBP, off);
+                put_partial_mov(&sb, &mem, fs->regs[k], chunk, true);
+            } else if (chunk == 4 || chunk == 8) {
                 sb_printf(&sb, "    mov%s ", chunk == 4 ? "ss" : "sd");
                 put_reg(&sb, fs->regs[k], 8);
                 sb_printf(&sb, ", %lld(%%rbp)\n", (long long)off);
+            } else {
+                /* move the bytes through a general register */
+                sb_puts(&sb, "    movq ");
+                put_reg(&sb, fs->regs[k], 8);
+                sb_puts(&sb, ", %r10\n");
+                MOperand mem = m_mem(RBP, off);
+                put_partial_mov(&sb, &mem, R10, chunk, true);
             }
         }
     }

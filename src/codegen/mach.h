@@ -162,6 +162,7 @@ typedef struct MOperand {
 typedef struct MovePair {
     MOperand src;
     MOperand dst;
+    unsigned size; /* width of the move in bytes */
 } MovePair;
 
 typedef struct MInst {

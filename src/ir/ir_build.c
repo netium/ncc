@@ -11,6 +11,11 @@ typedef struct LabelRef {
     SrcLoc      loc;
 } LabelRef;
 
+typedef struct StaticLocal {
+    Decl       *decl;
+    const char *sym;
+} StaticLocal;
+
 typedef struct IrBuilder {
     Sema     *sema;
     Arena    *arena;
@@ -25,6 +30,8 @@ typedef struct IrBuilder {
     Vec       labels;         /* LabelRef */
     Vec       gotos;          /* LabelRef */
     Vec       string_globals; /* const char * */
+    Vec       static_locals;  /* StaticLocal */
+    int       static_counter;
 } IrBuilder;
 
 /* ---- small helpers ---- */
@@ -312,10 +319,33 @@ static int slot_for(IrBuilder *b, Decl *d)
     return idx;
 }
 
+/* Block-scope objects with static storage duration live in a global with a
+   unique name. */
+static const char *static_local_sym(IrBuilder *b, Decl *d)
+{
+    for (size_t i = 0; i < vec_len(&b->static_locals); i++) {
+        StaticLocal *sl = &vec_get(&b->static_locals, StaticLocal, i);
+        if (sl->decl == d)
+            return sl->sym;
+    }
+    StaticLocal *sl = (StaticLocal *)vec_push(&b->static_locals);
+    sl->decl = d;
+    sl->sym = arena_printf(b->arena, "%s.%s.%d", b->fn ? b->fn->name : "", d->name,
+                           b->static_counter++);
+    return sl->sym;
+}
+
+static bool is_static_local(const Decl *d)
+{
+    return !d->is_global && d->sc == SC_STATIC;
+}
+
 static IrAddr decl_addr(IrBuilder *b, Decl *d)
 {
     if (d->is_global)
         return addr_global(d->name, 0);
+    if (is_static_local(d))
+        return addr_global(static_local_sym(b, d), 0);
     int slot = slot_for(b, d);
     if (ty_is_vla(d->type)) {
         int v = emit_load(b, addr_slot(slot, 0), MT_I64, d->loc);
@@ -1263,10 +1293,16 @@ static int label_block(IrBuilder *b, const char *name, SrcLoc loc)
     return l->block;
 }
 
+static void build_global_named(IrBuilder *b, Decl *d, const char *name, bool force_static);
+
 static void lower_decl(IrBuilder *b, Decl *d)
 {
     if (d->kind != DK_VAR || d->is_global)
         return;
+    if (is_static_local(d)) {
+        build_global_named(b, d, static_local_sym(b, d), true);
+        return;
+    }
     int slot = slot_for(b, d);
     if (ty_is_vla(d->type)) {
         Expr *size = sema_size_expr(b->sema, d->type, d->loc);
@@ -1577,16 +1613,25 @@ static void write_bytes(IrGlobal *g, uint64_t off, uint64_t value, unsigned n)
 
 static void build_global(IrBuilder *b, Decl *d)
 {
-    if (d->kind != DK_VAR || !d->is_global)
+    build_global_named(b, d, d->name, false);
+}
+
+static void build_global_named(IrBuilder *b, Decl *d, const char *name, bool force_static)
+{
+    if (d->kind != DK_VAR)
         return;
-    if (d->sc == SC_EXTERN && !d->init)
-        return; /* a declaration only */
-    if (!d->init && !d->is_tentative && d->sc != SC_STATIC)
-        return;
+    if (!force_static) {
+        if (!d->is_global)
+            return;
+        if (d->sc == SC_EXTERN && !d->init)
+            return; /* a declaration only */
+        if (!d->init && !d->is_tentative && d->sc != SC_STATIC)
+            return;
+    }
 
     IrGlobal *g = (IrGlobal *)arena_alloc(b->arena, sizeof(IrGlobal), 8);
-    g->name = d->name;
-    g->is_static = d->linkage == LK_INTERNAL;
+    g->name = name;
+    g->is_static = force_static || d->linkage == LK_INTERNAL;
     g->is_const = (ty_quals(d->type) & Q_CONST) != 0;
     g->size = ty_size(d->type);
     g->align = ty_align(d->type);
@@ -1707,6 +1752,8 @@ IrModule *ir_build_module(Sema *sema, TranslationUnit *tu)
     vec_init(&b.labels, sema->arena, sizeof(LabelRef));
     vec_init(&b.gotos, sema->arena, sizeof(LabelRef));
     vec_init(&b.string_globals, sema->arena, sizeof(const char *));
+    vec_init(&b.static_locals, sema->arena, sizeof(StaticLocal));
+    b.static_counter = 0;
 
     Scope *fs = tu->file_scope;
     for (size_t i = 0; i < vec_len(&fs->decls); i++) {

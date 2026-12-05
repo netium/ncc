@@ -345,11 +345,19 @@ Expr *sema_size_expr(Sema *s, Type *t, SrcLoc loc)
 
 /* ---- expressions ---- */
 
+static void resolve_enum(Sema *s, Enum *en, Decl *first);
+
 static Expr *check_ident(Sema *s, Expr *e)
 {
     Decl *d = e->u.ident.decl;
     switch (d->kind) {
     case DK_ENUM_CONST:
+        /* an enumeration declared in a block is not part of the declaration
+           list sema walks, so its values are computed on first use */
+        if (d->type && d->type->en && !d->type->en->resolved) {
+            d->type->en->resolved = true;
+            resolve_enum(s, d->type->en, d);
+        }
         e->type = ty_basic(TY_INT);
         e->is_lvalue = false;
         e->cv.kind = CV_INT;

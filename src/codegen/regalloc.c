@@ -538,6 +538,7 @@ static Reg scratch_xmm(Scratch *sc)
 static void resolve_use(MFunc *mf, Vec *pre, MOperand *op, bool allow_mem, unsigned size,
                         SrcLoc loc, Scratch *sc)
 {
+    (void)size; /* spill slots hold a whole register */
     if (op->kind != MOP_VREG)
         return;
     int v = op->vreg;
@@ -552,7 +553,9 @@ static void resolve_use(MFunc *mf, Vec *pre, MOperand *op, bool allow_mem, unsig
     }
     bool xmm = is_xmm_vreg(mf, v);
     Reg scratch = xmm ? scratch_xmm(sc) : scratch_gpr(sc);
-    MInst ld = make_inst(xmm ? M_MOVSD : M_MOV, size, m_reg(scratch), mem, loc);
+    /* a spill slot always holds a whole register, whatever the width of the
+       operation that reads it */
+    MInst ld = make_inst(xmm ? M_MOVSD : M_MOV, 8, m_reg(scratch), mem, loc);
     vec_push_val(pre, MInst, ld);
     *op = m_reg(scratch);
 }
@@ -561,6 +564,7 @@ static void resolve_use(MFunc *mf, Vec *pre, MOperand *op, bool allow_mem, unsig
 static void resolve_def(MFunc *mf, Vec *post, MOperand *op, unsigned size, SrcLoc loc,
                         Scratch *sc)
 {
+    (void)size; /* spill slots hold a whole register */
     if (op->kind != MOP_VREG)
         return;
     int v = op->vreg;
@@ -571,7 +575,8 @@ static void resolve_def(MFunc *mf, Vec *post, MOperand *op, unsigned size, SrcLo
     bool xmm = is_xmm_vreg(mf, v);
     Reg scratch = xmm ? scratch_xmm(sc) : scratch_gpr(sc);
     *op = m_reg(scratch);
-    MInst st = make_inst(xmm ? M_MOVSD : M_MOV, size, m_mem(RBP, spill_offset(mf, v)),
+    /* the whole register is saved, so that a reload never loses bits */
+    MInst st = make_inst(xmm ? M_MOVSD : M_MOV, 8, m_mem(RBP, spill_offset(mf, v)),
                          m_reg(scratch), loc);
     vec_push_val(post, MInst, st);
 }
@@ -671,13 +676,16 @@ static void rewrite_inst(MFunc *mf, Vec *out, const MInst *in)
     unsigned size = m.size ? m.size : 8;
     Scratch sc;
     scratch_init(&sc, m.op);
+    if (m.op == M_PARMOV)
+        sc.used[R11] = true; /* may hold the callee of an indirect call */
 
     if (m.op == M_PARMOV && m.moves) {
         Vec *moves = m.moves;
         for (size_t i = 0; i < vec_len(moves); i++) {
             MovePair *mp = &vec_get(moves, MovePair, i);
-            resolve_use(mf, &pre, &mp->src, true, 8, m.loc, &sc);
-            resolve_def(mf, &post, &mp->dst, 8, m.loc, &sc);
+            unsigned width = mp->size ? mp->size : 8;
+            resolve_use(mf, &pre, &mp->src, true, width, m.loc, &sc);
+            resolve_def(mf, &post, &mp->dst, width, m.loc, &sc);
             resolve_mem_operand(mf, &pre, &mp->src, m.loc, &sc);
             resolve_mem_operand(mf, &pre, &mp->dst, m.loc, &sc);
         }

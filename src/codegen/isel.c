@@ -241,6 +241,97 @@ static MOperand imm_fits(MFunc *mf, MOperand m, unsigned size, SrcLoc loc)
 }
 
 /* The address itself, as a register value. */
+/* The widest move that x86 can encode for the bytes that remain. */
+static unsigned chunk_size(uint64_t remaining)
+{
+    if (remaining >= 8)
+        return 8;
+    if (remaining >= 4)
+        return 4;
+    if (remaining >= 2)
+        return 2;
+    return 1;
+}
+
+/* Copies size bytes between two memory operands through %r10. */
+static void copy_bytes(MFunc *mf, MOperand dst, MOperand src, uint64_t size, SrcLoc loc)
+{
+    for (uint64_t off = 0; off < size;) {
+        unsigned chunk = chunk_size(size - off);
+        MInst *m = emit_at(mf, M_MOV, chunk, loc);
+        m->dst = m_reg(R10);
+        m->a = addr_add(src, (int64_t)off);
+        m = emit_at(mf, M_MOV, chunk, loc);
+        m->dst = addr_add(dst, (int64_t)off);
+        m->a = m_reg(R10);
+        off += chunk;
+    }
+}
+
+/* Loads up to eight bytes into a register, zero-extended. The pieces of a
+   partial eightbyte cannot be moved into a register directly, so they are
+   shifted into place. */
+static MOperand load_eightbyte(MFunc *mf, MOperand src, uint64_t size, SrcLoc loc)
+{
+    if (size > 8)
+        size = 8;
+    int v = new_vreg(mf, REG_GPR);
+    for (uint64_t off = 0; off < size;) {
+        unsigned chunk = chunk_size(size - off);
+        MInst *ld = emit_at(mf, M_MOVZX, chunk, loc);
+        ld->a = addr_add(src, (int64_t)off);
+        ld->b = m_imm(8);
+        if (off == 0) {
+            ld->dst = m_vreg(v);
+        } else {
+            ld->dst = m_reg(R10);
+            MInst *sh = emit_at(mf, M_SHL, 8, loc);
+            sh->dst = m_reg(R10);
+            sh->a = m_imm(8 * off);
+            MInst *or_ = emit_at(mf, M_OR, 8, loc);
+            or_->dst = m_vreg(v);
+            or_->a = m_reg(R10);
+        }
+        off += chunk;
+    }
+    return m_vreg(v);
+}
+
+/* Stores the low bytes of a register into memory. Only the first piece can
+   use the register as it is; the others need a shifted copy. */
+static void store_reg_bytes(MFunc *mf, MOperand dst, Reg r, uint64_t size, SrcLoc loc)
+{
+    for (uint64_t off = 0; off < size;) {
+        unsigned chunk = chunk_size(size - off);
+        MOperand src = m_reg(r);
+        if (off > 0) {
+            MInst *mv = emit_at(mf, M_MOV, 8, loc);
+            mv->dst = m_reg(R10);
+            mv->a = m_reg(r);
+            MInst *sh = emit_at(mf, M_SHR_IMM, 8, loc);
+            sh->dst = m_reg(R10);
+            sh->a = m_imm(8 * off);
+            src = m_reg(R10);
+        }
+        MInst *m = emit_at(mf, M_MOV, chunk, loc);
+        m->dst = addr_add(dst, (int64_t)off);
+        m->a = src;
+        off += chunk;
+    }
+}
+
+/* Stores a repeated byte pattern. */
+static void fill_bytes(MFunc *mf, MOperand dst, uint64_t value, uint64_t size, SrcLoc loc)
+{
+    for (uint64_t off = 0; off < size;) {
+        unsigned chunk = chunk_size(size - off);
+        MInst *m = emit_at(mf, M_MOV, chunk, loc);
+        m->dst = addr_add(dst, (int64_t)off);
+        m->a = m_imm(chunk >= 8 ? value : (value & ((1ull << (8 * chunk)) - 1)));
+        off += chunk;
+    }
+}
+
 static MOperand addr_to_reg(MFunc *mf, MOperand a, SrcLoc loc)
 {
     if (a.kind == MOP_MEM) {
@@ -758,15 +849,7 @@ static void sel_call(MFunc *mf, const IrInst *in)
             continue;
         MOperand src = operand_of(mf, &arg->op);
         if (arg->is_aggregate) {
-            for (uint64_t off = 0; off < arg->size; off += 8) {
-                uint64_t chunk = arg->size - off >= 8 ? 8 : arg->size - off;
-                MInst *m = emit_at(mf, M_MOV, (unsigned)chunk, loc);
-                m->dst = m_reg(RAX);
-                m->a = addr_add(src, (int64_t)off);
-                m = emit_at(mf, M_MOV, (unsigned)chunk, loc);
-                m->dst = m_mem(RSP, pl->stack_off + (int64_t)off);
-                m->a = m_reg(RAX);
-            }
+            copy_bytes(mf, m_mem(RSP, pl->stack_off), src, arg->size, loc);
         } else {
             MOperand v = value_sized(mf, &arg->op, arg->ty, 0, loc);
             MInst *m = emit_at(mf, M_MOV, mt_size(arg->ty), loc);
@@ -786,15 +869,40 @@ static void sel_call(MFunc *mf, const IrInst *in)
                 uint64_t off = (uint64_t)k * 8;
                 if (off >= arg->size)
                     break;
+                uint64_t remaining = arg->size - off;
                 MovePair *mp = (MovePair *)vec_push(&moves);
-                mp->src = addr_add(src, (int64_t)off);
                 mp->dst = m_reg(pl->regs[k]);
+                mp->size = 8;
+                if (pl->cls[k] == CLS_SSE && (remaining == 4 || remaining >= 8)) {
+                    int xv = new_vreg(mf, REG_XMM);
+                    MInst *ld = emit_at(mf, remaining >= 8 ? M_MOVSD : M_MOVSS,
+                                        remaining >= 8 ? 8 : 4, loc);
+                    ld->dst = m_vreg(xv);
+                    ld->a = addr_add(src, (int64_t)off);
+                    mp->src = m_vreg(xv);
+                } else if (pl->cls[k] == CLS_SSE) {
+                    MOperand g = load_eightbyte(mf, addr_add(src, (int64_t)off), remaining,
+                                                loc);
+                    int xv = new_vreg(mf, REG_XMM);
+                    MInst *mv = emit_at(mf, M_MOVQ, 8, loc);
+                    mv->dst = m_vreg(xv);
+                    mv->a = g;
+                    mp->src = m_vreg(xv);
+                } else {
+                    mp->src = load_eightbyte(mf, addr_add(src, (int64_t)off), remaining, loc);
+                }
             }
         } else {
             MovePair *mp = (MovePair *)vec_push(&moves);
             mp->src = value_sized(mf, &arg->op, arg->ty, 0, loc);
             mp->dst = m_reg(pl->regs[0]);
+            mp->size = 8;
         }
+    }
+    if (!c->sym) {
+        /* the callee address has to survive the argument moves, so it is
+           loaded into %r11 before them */
+        emit_mov(mf, m_reg(R11), value_of(mf, &c->callee, loc), 8, loc);
     }
     if (vec_len(&moves) > 0) {
         MInst *m = emit_at(mf, M_PARMOV, 0, loc);
@@ -823,7 +931,6 @@ static void sel_call(MFunc *mf, const IrInst *in)
         m->sym = c->sym;
         m->is_call = true;
     } else {
-        emit_mov(mf, m_reg(R11), value_of(mf, &c->callee, loc), 8, loc);
         MInst *m = emit_at(mf, M_CALL_IND, 0, loc);
         m->a = m_reg(R11);
         m->is_call = true;
@@ -845,22 +952,34 @@ static void sel_call(MFunc *mf, const IrInst *in)
             int nint_r = 0, nsse_r = 0;
             for (int k = 0; k < ri.nclasses; k++) {
                 uint64_t off = (uint64_t)k * 8;
-                uint64_t chunk = c->ret_size - off >= 8 ? 8 : c->ret_size - off;
                 if (off >= c->ret_size)
                     break;
-                MInst *m;
+                /* one class covers at most one eightbyte */
+                uint64_t remaining = c->ret_size - off;
+                if (remaining > 8)
+                    remaining = 8;
                 if (ri.cls[k] == CLS_INTEGER) {
                     Reg r = nint_r == 0 ? RAX : RDX;
                     nint_r++;
-                    m = emit_at(mf, M_MOV, (unsigned)chunk, loc);
-                    m->dst = addr_add(dst, (int64_t)off);
-                    m->a = m_reg(r);
+                    store_reg_bytes(mf, addr_add(dst, (int64_t)off), r, remaining, loc);
                 } else {
                     Reg r = nsse_r == 0 ? XMM0 : XMM1;
                     nsse_r++;
-                    m = emit_at(mf, chunk == 4 ? M_MOVSS : M_MOVSD, (unsigned)chunk, loc);
-                    m->dst = addr_add(dst, (int64_t)off);
-                    m->a = m_reg(r);
+                    if (remaining >= 8) {
+                        MInst *m = emit_at(mf, M_MOVSD, 8, loc);
+                        m->dst = addr_add(dst, (int64_t)off);
+                        m->a = m_reg(r);
+                    } else if (remaining >= 4) {
+                        MInst *m = emit_at(mf, M_MOVSS, 4, loc);
+                        m->dst = addr_add(dst, (int64_t)off);
+                        m->a = m_reg(r);
+                    } else {
+                        /* move the low bytes through a general register */
+                        MInst *m = emit_at(mf, M_MOVQ, 8, loc);
+                        m->dst = m_reg(R10);
+                        m->a = m_reg(r);
+                        store_reg_bytes(mf, addr_add(dst, (int64_t)off), R10, remaining, loc);
+                    }
                 }
             }
         }
@@ -885,15 +1004,7 @@ static void sel_memcpy(MFunc *mf, const IrInst *in)
     MOperand dst = addr_of(mf, &in->addr);
     MOperand src = operand_of(mf, &in->b);
     if (in->size <= 16) {
-        for (uint64_t off = 0; off < in->size; off += 8) {
-            unsigned chunk = (unsigned)(in->size - off >= 8 ? 8 : in->size - off);
-            MInst *m = emit_at(mf, M_MOV, chunk, loc);
-            m->dst = m_reg(R10);
-            m->a = addr_add(src, (int64_t)off);
-            m = emit_at(mf, M_MOV, chunk, loc);
-            m->dst = addr_add(dst, (int64_t)off);
-            m->a = m_reg(R10);
-        }
+        copy_bytes(mf, dst, src, in->size, loc);
         return;
     }
     emit_mov(mf, m_reg(RDI), addr_to_reg(mf, dst, loc), 8, loc);
@@ -912,12 +1023,7 @@ static void sel_memset(MFunc *mf, const IrInst *in)
     MOperand dst = addr_of(mf, &in->addr);
     uint64_t value = in->a.kind == OP_IMM ? in->a.imm : 0;
     if (in->size <= 16) {
-        for (uint64_t off = 0; off < in->size; off += 8) {
-            unsigned chunk = (unsigned)(in->size - off >= 8 ? 8 : in->size - off);
-            MInst *m = emit_at(mf, M_MOV, chunk, loc);
-            m->dst = addr_add(dst, (int64_t)off);
-            m->a = m_imm(chunk >= 8 ? value : (value & ((1ull << (8 * chunk)) - 1)));
-        }
+        fill_bytes(mf, dst, value, in->size, loc);
         return;
     }
     emit_mov(mf, m_reg(RDI), addr_to_reg(mf, dst, loc), 8, loc);
@@ -1052,15 +1158,7 @@ static void sel_va_arg(MFunc *mf, const IrInst *in)
     m->a = m_reg(RDX);
     /* copy into the destination slot */
     MOperand dst = operand_of(mf, &in->b);
-    for (uint64_t off = 0; off < size; off += 8) {
-        unsigned chunk = (unsigned)(size - off >= 8 ? 8 : size - off);
-        m = emit_at(mf, M_MOV, chunk, loc);
-        m->dst = m_reg(R10);
-        m->a = m_mem(RAX, (int64_t)off);
-        m = emit_at(mf, M_MOV, chunk, loc);
-        m->dst = addr_add(dst, (int64_t)off);
-        m->a = m_reg(R10);
-    }
+    copy_bytes(mf, dst, m_mem(RAX, 0), size, loc);
     (void)reg_blk;
     (void)mem_blk;
     (void)done_blk;
@@ -1371,20 +1469,13 @@ static void select_inst(MFunc *mf, const IrInst *in)
             uint64_t size = mf->fn->ret_size;
             int64_t base = frame_slot_offset(&mf->frame, mf->fn->ret_slot);
             MInst *m = emit_at(mf, M_MOV, 8, loc);
-            m->dst = m_reg(R10);
+            m->dst = m_reg(R11);
             m->a = m_mem(RBP, mf->frame.ret_ptr_off);
             if (size <= 64) {
-                for (uint64_t off = 0; off < size; off += 8) {
-                    unsigned chunk = (unsigned)(size - off >= 8 ? 8 : size - off);
-                    m = emit_at(mf, M_MOV, chunk, loc);
-                    m->dst = m_reg(RAX);
-                    m->a = m_mem(RBP, base + (int64_t)off);
-                    m = emit_at(mf, M_MOV, chunk, loc);
-                    m->dst = m_mem(R10, (int64_t)off);
-                    m->a = m_reg(RAX);
-                }
+                /* %r10 is the scratch of copy_bytes, so the pointer is in %r11 */
+                copy_bytes(mf, m_mem(R11, 0), m_mem(RBP, base), size, loc);
             } else {
-                emit_mov(mf, m_reg(RDI), m_reg(R10), 8, loc);
+                emit_mov(mf, m_reg(RDI), m_reg(R11), 8, loc);
                 m = emit_at(mf, M_LEA, 8, loc);
                 m->dst = m_reg(RSI);
                 m->a = m_mem(RBP, base);

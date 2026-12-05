@@ -1133,12 +1133,19 @@ Decl *parse_declaration(Parser *p, bool file_scope, bool *is_func_def, Vec *decl
         d->saw_non_inline = !spec.is_inline;
         if (file_scope && !ty_is_func(type) && spec.sc != SC_EXTERN && !p_is(p, P_ASSIGN))
             d->is_tentative = true;
-        if (p_eat(p, P_ASSIGN)) {
-            d->init = parse_initializer(p);
-            d->is_definition = true;
-            d->is_tentative = false;
-        }
+        /* The scope of an identifier begins just after its declarator, so the
+           declaration is visible inside its own initializer. */
         Decl *res = p_declare(p, d);
+        if (p_eat(p, P_ASSIGN)) {
+            Init *init = parse_initializer(p);
+            if (res->init)
+                p_error_at(p, name_loc, ERR_DUP_DECL, name);
+            else {
+                res->init = init;
+                res->is_definition = true;
+                res->is_tentative = false;
+            }
+        }
         if (decls)
             vec_push_val(decls, Decl *, res);
         if (!first)
