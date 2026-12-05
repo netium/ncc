@@ -1,0 +1,25 @@
+#include "testlib/test.h"
+
+void register_arena_tests(TestRegistry *r);
+void register_vec_tests(TestRegistry *r);
+void register_strbuf_tests(TestRegistry *r);
+void register_hashmap_tests(TestRegistry *r);
+void register_intern_tests(TestRegistry *r);
+void register_source_tests(TestRegistry *r);
+void register_diag_tests(TestRegistry *r);
+
+static void register_all(TestRegistry *r)
+{
+    register_arena_tests(r);
+    register_vec_tests(r);
+    register_strbuf_tests(r);
+    register_hashmap_tests(r);
+    register_intern_tests(r);
+    register_source_tests(r);
+    register_diag_tests(r);
+}
+
+int main(int argc, char **argv)
+{
+    return test_run_all(argc, argv, "unit tests", register_all);
+}
