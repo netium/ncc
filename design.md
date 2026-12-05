@@ -1,6 +1,6 @@
 # ncc — Architecture and Design
 
-**Status:** approved design, pre-implementation. This is a living document; it is updated when implementation reveals a better approach.
+**Status:** implemented through milestone M5; M6 (self-hosting) has not been attempted (§19). This is a living document; it is updated when implementation reveals a better approach.
 
 | | |
 |---|---|
