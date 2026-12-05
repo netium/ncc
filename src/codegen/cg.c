@@ -23,9 +23,9 @@ static void emit_global(StrBuf *sb, const IrGlobal *g)
     const char *section;
     if (g->is_bss)
         section = "__DATA,__bss";
-    else if (g->is_string)
+    else if (g->is_string && !g->is_wide)
         section = "__TEXT,__cstring";
-    else if (g->is_const)
+    else if (g->is_string || g->is_const)
         section = has_relocs ? "__DATA,__const" : "__TEXT,__const";
     else
         section = "__DATA,__data";

@@ -202,6 +202,7 @@ typedef struct IrGlobal {
     bool        is_const;
     bool        is_bss;
     bool        is_string;
+    bool        is_wide; /* a wide string literal: not a C string section */
     uint64_t    size;
     unsigned    align;
     Vec         bytes;  /* unsigned char */

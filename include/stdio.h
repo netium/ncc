@@ -5,7 +5,10 @@
 #include <stdarg.h>
 #include <stddef.h>
 
+#ifndef _NCC_FILE_DEFINED
 typedef struct _FILE FILE;
+#define _NCC_FILE_DEFINED
+#endif
 typedef long fpos_t;
 
 #define EOF (-1)

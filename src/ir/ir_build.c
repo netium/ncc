@@ -319,8 +319,11 @@ static int slot_for(IrBuilder *b, Decl *d)
     return idx;
 }
 
+static void build_global_named(IrBuilder *b, Decl *d, const char *name, bool force_static);
+
 /* Block-scope objects with static storage duration live in a global with a
-   unique name. */
+   unique name. The global is emitted the first time the object is named, so
+   that implicit objects such as __func__ are covered too. */
 static const char *static_local_sym(IrBuilder *b, Decl *d)
 {
     for (size_t i = 0; i < vec_len(&b->static_locals); i++) {
@@ -332,6 +335,7 @@ static const char *static_local_sym(IrBuilder *b, Decl *d)
     sl->decl = d;
     sl->sym = arena_printf(b->arena, "%s.%s.%d", b->fn ? b->fn->name : "", d->name,
                            b->static_counter++);
+    build_global_named(b, d, sl->sym, true);
     return sl->sym;
 }
 
@@ -1293,14 +1297,12 @@ static int label_block(IrBuilder *b, const char *name, SrcLoc loc)
     return l->block;
 }
 
-static void build_global_named(IrBuilder *b, Decl *d, const char *name, bool force_static);
-
 static void lower_decl(IrBuilder *b, Decl *d)
 {
     if (d->kind != DK_VAR || d->is_global)
         return;
     if (is_static_local(d)) {
-        build_global_named(b, d, static_local_sym(b, d), true);
+        (void)static_local_sym(b, d); /* emits the global */
         return;
     }
     int slot = slot_for(b, d);
@@ -1639,6 +1641,16 @@ static void build_global_named(IrBuilder *b, Decl *d, const char *name, bool for
     vec_init(&g->relocs, b->arena, sizeof(IrReloc));
 
     InitPlan *plan = (InitPlan *)d->cg;
+    if (!plan && d->init && d->init->kind == IK_STRING) {
+        /* implicit objects such as __func__ are not planned by sema */
+        for (uint64_t i = 0; i < g->size; i++)
+            vec_push_val(&g->bytes, unsigned char, 0);
+        for (uint32_t k = 0; k < d->init->u.str.len && k < g->size; k++)
+            vec_get(&g->bytes, unsigned char, (size_t)k) =
+                (unsigned char)d->init->u.str.data[k];
+        vec_push_val(&b->mod->globals, IrGlobal *, g);
+        return;
+    }
     if (!plan || vec_len(&plan->writes) == 0) {
         g->is_bss = true;
         vec_push_val(&b->mod->globals, IrGlobal *, g);
@@ -1724,9 +1736,10 @@ static void build_string(IrBuilder *b, Expr *e)
     g->name = e->u.str.label;
     g->is_static = true;
     g->is_string = true;
+    g->is_wide = e->u.str.wide;
     g->is_const = true;
     g->size = e->u.str.len;
-    g->align = 1;
+    g->align = e->u.str.wide ? 4 : 1;
     vec_init(&g->bytes, b->arena, sizeof(unsigned char));
     vec_init(&g->relocs, b->arena, sizeof(IrReloc));
     for (uint32_t i = 0; i < e->u.str.len; i++)
