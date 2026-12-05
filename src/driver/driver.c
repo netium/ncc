@@ -384,6 +384,7 @@ static bool drv_compile_c(Driver *d, const InputFile *in, const char *out_path)
     IrModule *mod = ir_build_module(sema, tu);
     if (diag_has_errors(&d->ctx->diag))
         return false;
+    ir_optimize(mod, d->opts->opt_level);
     if (d->opts->dump_ir) {
         FILE *out = drv_open_out(NULL);
         if (!out)

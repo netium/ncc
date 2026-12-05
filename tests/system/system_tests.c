@@ -115,6 +115,39 @@ TEST(system, cases_agree_with_the_system_compiler)
     arena_destroy(a);
 }
 
+/* Optimisation must not change what a program prints. */
+TEST(system, optimisation_preserves_the_output)
+{
+    Arena *a = arena_create(0);
+    char *dir = test_tmpdir(a);
+    REQUIRE(dir != NULL);
+    for (size_t i = 0; cases[i]; i++) {
+        char *src = rel_case(a, cases[i], ".c");
+        char *exe0 = test_path_join(a, dir, "o0");
+        char *exe1 = test_path_join(a, dir, "o1");
+        const char *a0[] = { src, "-o", exe0, NULL };
+        const char *a1[] = { "-O1", src, "-o", exe1, NULL };
+        ProcResult r;
+        run_ncc(a, &r, a0);
+        if (r.exit_code != 0)
+            test_fail(__FILE__, __LINE__, "ncc failed for %s:\n%s", src, r.err);
+        run_ncc(a, &r, a1);
+        if (r.exit_code != 0)
+            test_fail(__FILE__, __LINE__, "ncc -O1 failed for %s:\n%s", src, r.err);
+
+        const char *run0[] = { exe0, NULL };
+        const char *run1[] = { exe1, NULL };
+        ProcResult r0, r1;
+        run_argv(a, &r0, run0, dir);
+        run_argv(a, &r1, run1, dir);
+        CHECK_EQ(r0.exit_code, r1.exit_code);
+        if (r0.out_len != r1.out_len || memcmp(r0.out, r1.out, r0.out_len) != 0)
+            test_fail(__FILE__, __LINE__, "%s differs between -O0 and -O1:\n--- -O0\n%s\n"
+                      "--- -O1\n%s", cases[i], r0.out, r1.out);
+    }
+    arena_destroy(a);
+}
+
 /* A program sees its command line arguments. */
 TEST(system, command_line_arguments_reach_the_program)
 {
@@ -382,6 +415,7 @@ void register_system_tests(TestRegistry *r)
 {
     TEST_ADD(r, system, cases_produce_expected_output);
     TEST_ADD(r, system, cases_agree_with_the_system_compiler);
+    TEST_ADD(r, system, optimisation_preserves_the_output);
     TEST_ADD(r, system, command_line_arguments_reach_the_program);
     TEST_ADD(r, system, exit_status_is_preserved);
     TEST_ADD(r, system, multiple_inputs);

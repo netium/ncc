@@ -130,6 +130,47 @@ TEST(codegen, fixtures_compile_link_and_run)
     arena_destroy(a);
 }
 
+/* Every fixture also runs correctly when optimised. */
+TEST(codegen, fixtures_run_when_optimised)
+{
+    Arena *a = arena_create(0);
+    char *dir = test_tmpdir(a);
+    REQUIRE(dir != NULL);
+    for (size_t i = 0; fixture_names[i]; i++) {
+        char *src = rel_fixture(a, fixture_names[i], ".c");
+        char *exe = test_path_join(a, dir, fixture_names[i]);
+        const char *args[] = { "-O1", src, "-o", exe, NULL };
+        ProcResult r;
+        run_ncc(a, &r, args);
+        if (r.exit_code != 0)
+            test_fail(__FILE__, __LINE__, "ncc -O1 failed for %s:\n%s", src, r.err);
+        const char *run[] = { exe, NULL };
+        ProcResult rr;
+        run_tool(a, &rr, run, dir);
+        if (rr.exit_code != 0)
+            test_fail(__FILE__, __LINE__, "%s at -O1 reported %d failures:\n%s", src,
+                      rr.exit_code, rr.out);
+        CHECK_STR_EQ(rr.out, "");
+    }
+    arena_destroy(a);
+}
+
+/* The optimised IR of every fixture matches its golden file. */
+TEST(codegen, optimised_ir_matches_golden)
+{
+    Arena *a = arena_create(0);
+    for (size_t i = 0; fixture_names[i]; i++) {
+        char *src = rel_fixture(a, fixture_names[i], ".c");
+        const char *args[] = { "-O1", "-dump-ir", src, NULL };
+        ProcResult r;
+        run_ncc(a, &r, args);
+        CHECK_EQ(r.exit_code, 0);
+        char *golden = test_src_path(a, rel_expected(a, fixture_names[i], ".O1.ir"));
+        test_golden(a, golden, r.out, r.out_len);
+    }
+    arena_destroy(a);
+}
+
 /* The same fixtures built by the system compiler must agree. */
 TEST(codegen, fixtures_agree_with_the_system_compiler)
 {
@@ -432,6 +473,8 @@ void register_codegen_component_tests(TestRegistry *r)
     TEST_ADD(r, codegen, ir_matches_golden);
     TEST_ADD(r, codegen, fixtures_compile_link_and_run);
     TEST_ADD(r, codegen, fixtures_agree_with_the_system_compiler);
+    TEST_ADD(r, codegen, fixtures_run_when_optimised);
+    TEST_ADD(r, codegen, optimised_ir_matches_golden);
     TEST_ADD(r, codegen, objects_link_with_the_system_linker);
     TEST_ADD(r, codegen, separate_translation_units_link);
     TEST_ADD(r, codegen, abi_interoperates_with_the_system_compiler);

@@ -15,6 +15,7 @@ void register_types_tests(TestRegistry *r);
 void register_parser_tests(TestRegistry *r);
 void register_sema_tests(TestRegistry *r);
 void register_ir_tests(TestRegistry *r);
+void register_ir_opt_tests(TestRegistry *r);
 void register_abi_tests(TestRegistry *r);
 void register_regalloc_tests(TestRegistry *r);
 void register_codegen_tests(TestRegistry *r);
@@ -36,6 +37,7 @@ static void register_all(TestRegistry *r)
     register_parser_tests(r);
     register_sema_tests(r);
     register_ir_tests(r);
+    register_ir_opt_tests(r);
     register_abi_tests(r);
     register_regalloc_tests(r);
     register_codegen_tests(r);

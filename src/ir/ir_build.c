@@ -9,6 +9,7 @@ typedef struct LabelRef {
     const char *name;
     int         block;
     SrcLoc      loc;
+    size_t      vla_depth; /* how many VLA scopes were open at the label */
 } LabelRef;
 
 typedef struct StaticLocal {
@@ -32,6 +33,10 @@ typedef struct IrBuilder {
     Vec       string_globals; /* const char * */
     Vec       static_locals;  /* StaticLocal */
     int       static_counter;
+    Vec       vla_saves;      /* int: save slots of the open VLA scopes */
+    Vec       vla_block_mark; /* size_t: vla_saves length when each block began */
+    Vec       break_vla;      /* size_t: vla_saves length at each break target */
+    Vec       continue_vla;   /* size_t: vla_saves length at each continue target */
 } IrBuilder;
 
 /* ---- small helpers ---- */
@@ -239,6 +244,21 @@ static int to_vreg(IrBuilder *b, IrOperand op, SrcLoc loc)
     return emit_mov(b, op, op.ty, loc);
 }
 
+/* Marks the instruction that was just emitted as a volatile access, so that
+   the optimiser never removes it. */
+static void mark_volatile(IrBuilder *b)
+{
+    IrBlock *blk = &vec_get(&b->fn->blocks, IrBlock, (size_t)b->cur_block);
+    if (vec_len(&blk->insts) == 0)
+        return;
+    vec_get(&blk->insts, IrInst, vec_len(&blk->insts) - 1).flags |= IR_VOLATILE;
+}
+
+static bool is_volatile_type(const Type *t)
+{
+    return t && (ty_quals(t) & Q_VOLATILE) != 0;
+}
+
 static int emit_load(IrBuilder *b, IrAddr a, MachineType ty, SrcLoc loc)
 {
     int d = new_vreg(b, ty);
@@ -378,10 +398,12 @@ static bool is_aggregate(const Type *t)
 }
 
 /* Loads a bit-field value. */
-static int bitfield_load(IrBuilder *b, IrAddr a, Field *f, SrcLoc loc)
+static int bitfield_load(IrBuilder *b, IrAddr a, Field *f, SrcLoc loc, bool is_volatile)
 {
     MachineType st = ir_mt_of(f->type);
     int unit = emit_load(b, a, st, loc);
+    if (is_volatile)
+        mark_volatile(b);
     /* widen to 64 bits */
     IrConv cv = ty_is_signed(f->type) ? CV_SEXT : CV_ZEXT;
     int wide = unit;
@@ -405,10 +427,13 @@ static int bitfield_load(IrBuilder *b, IrAddr a, Field *f, SrcLoc loc)
 }
 
 /* Stores a value into a bit-field. */
-static void bitfield_store(IrBuilder *b, IrAddr a, Field *f, int value, SrcLoc loc)
+static void bitfield_store(IrBuilder *b, IrAddr a, Field *f, int value, SrcLoc loc,
+                           bool is_volatile)
 {
     MachineType st = ir_mt_of(f->type);
     int unit = emit_load(b, a, st, loc);
+    if (is_volatile)
+        mark_volatile(b);
     int wide = unit;
     if (st != MT_I64) {
         wide = new_vreg(b, MT_I64);
@@ -449,6 +474,8 @@ static void bitfield_store(IrBuilder *b, IrAddr a, Field *f, int value, SrcLoc l
         in->conv = CV_TRUNC;
     }
     emit_store(b, a, op_vreg(out, st), st, loc);
+    if (is_volatile)
+        mark_volatile(b);
 }
 
 static IrOperand lower_conv(IrBuilder *b, Expr *e, Expr *op, SrcLoc loc)
@@ -722,20 +749,31 @@ static IrOperand lower_assign(IrBuilder *b, Expr *e)
     bool bitfield = lhs->kind == EX_MEMBER && lhs->u.member.field &&
                     lhs->u.member.field->is_bitfield;
     MachineType mt = ir_mt_of(lhs->type);
+    bool vol = is_volatile_type(lhs->type) ||
+               (lhs->kind == EX_MEMBER && lhs->u.member.base &&
+                is_volatile_type(lhs->u.member.base->type));
 
     if (aop == ASG_ASSIGN) {
         IrOperand v = lower_expr(b, rhs);
         if (bitfield) {
-            bitfield_store(b, addr, lhs->u.member.field, to_vreg(b, v, e->loc), e->loc);
+            bitfield_store(b, addr, lhs->u.member.field, to_vreg(b, v, e->loc), e->loc, vol);
             return v;
         }
         emit_store(b, addr, v, mt, e->loc);
+        if (vol)
+            mark_volatile(b);
         return v;
     }
 
     /* compound assignment: load, operate, store */
-    int cur = bitfield ? bitfield_load(b, addr, lhs->u.member.field, e->loc)
-                       : emit_load(b, addr, mt, e->loc);
+    int cur;
+    if (bitfield) {
+        cur = bitfield_load(b, addr, lhs->u.member.field, e->loc, vol);
+    } else {
+        cur = emit_load(b, addr, mt, e->loc);
+        if (vol)
+            mark_volatile(b);
+    }
     IrOperand rv = lower_expr(b, rhs);
     BinOp op;
     switch (aop) {
@@ -840,9 +878,11 @@ static IrOperand lower_assign(IrBuilder *b, Expr *e)
         result = r;
     }
     if (bitfield) {
-        bitfield_store(b, addr, lhs->u.member.field, result, e->loc);
+        bitfield_store(b, addr, lhs->u.member.field, result, e->loc, vol);
     } else {
         emit_store(b, addr, op_vreg(result, mt), mt, e->loc);
+        if (vol)
+            mark_volatile(b);
     }
     return op_vreg(result, mt);
 }
@@ -854,8 +894,17 @@ static IrOperand lower_incdec(IrBuilder *b, Expr *e)
     bool bitfield = op->kind == EX_MEMBER && op->u.member.field &&
                     op->u.member.field->is_bitfield;
     MachineType mt = ir_mt_of(op->type);
-    int old = bitfield ? bitfield_load(b, addr, op->u.member.field, e->loc)
-                       : emit_load(b, addr, mt, e->loc);
+    bool vol = is_volatile_type(op->type) ||
+               (op->kind == EX_MEMBER && op->u.member.base &&
+                is_volatile_type(op->u.member.base->type));
+    int old;
+    if (bitfield) {
+        old = bitfield_load(b, addr, op->u.member.field, e->loc, vol);
+    } else {
+        old = emit_load(b, addr, mt, e->loc);
+        if (vol)
+            mark_volatile(b);
+    }
     int delta;
     if (ty_is_pointer(op->type)) {
         Expr *size = sema_size_expr(b->sema, op->type->base, e->loc);
@@ -876,19 +925,25 @@ static IrOperand lower_incdec(IrBuilder *b, Expr *e)
             in->dst = narrow;
             in->a = op_vreg(sum, MT_I32);
             in->conv = CV_TRUNC;
-            if (bitfield)
-                bitfield_store(b, addr, op->u.member.field, narrow, e->loc);
-            else
+            if (bitfield) {
+                bitfield_store(b, addr, op->u.member.field, narrow, e->loc, vol);
+            } else {
                 emit_store(b, addr, op_vreg(narrow, mt), mt, e->loc);
+                if (vol)
+                    mark_volatile(b);
+            }
             return op_vreg(e->u.postfix.is_prefix ? narrow : old, mt);
         }
     }
     int nv = emit_bin(b, e->u.postfix.is_inc ? IR_ADD : IR_SUB, mt, op_vreg(old, mt),
                       op_vreg(delta, mt), e->loc);
-    if (bitfield)
-        bitfield_store(b, addr, op->u.member.field, nv, e->loc);
-    else
+    if (bitfield) {
+        bitfield_store(b, addr, op->u.member.field, nv, e->loc, vol);
+    } else {
         emit_store(b, addr, op_vreg(nv, mt), mt, e->loc);
+        if (vol)
+            mark_volatile(b);
+    }
     return op_vreg(e->u.postfix.is_prefix ? nv : old, mt);
 }
 
@@ -1014,10 +1069,8 @@ static IrOperand lower_expr(IrBuilder *b, Expr *e)
         IrAddr a = decl_addr(b, d);
         MachineType mt = ir_mt_of(d->type);
         int v = emit_load(b, a, mt, e->loc);
-        if (ty_quals(d->type) & Q_VOLATILE) {
-            IrBlock *blk = &vec_get(&b->fn->blocks, IrBlock, (size_t)b->cur_block);
-            vec_get(&blk->insts, IrInst, vec_len(&blk->insts) - 1).flags |= IR_VOLATILE;
-        }
+        if (is_volatile_type(d->type))
+            mark_volatile(b);
         return op_vreg(v, mt);
     }
     case EX_PAREN:
@@ -1043,15 +1096,22 @@ static IrOperand lower_expr(IrBuilder *b, Expr *e)
             return op_addr(a, MT_I64);
         MachineType mt = ir_mt_of(e->type);
         int v = emit_load(b, a, mt, e->loc);
+        if (is_volatile_type(e->type))
+            mark_volatile(b);
         return op_vreg(v, mt);
     }
     case EX_MEMBER: {
         IrAddr a = lower_lvalue(b, e);
         Field *f = e->u.member.field;
+        /* a member of a volatile object is a volatile access */
+        bool vol = is_volatile_type(e->type) ||
+                   (e->u.member.base && is_volatile_type(e->u.member.base->type));
         if (f && f->is_bitfield)
-            return op_vreg(bitfield_load(b, a, f, e->loc), ir_mt_of(f->type));
+            return op_vreg(bitfield_load(b, a, f, e->loc, vol), ir_mt_of(f->type));
         MachineType mt = ir_mt_of(e->type);
         int v = emit_load(b, a, mt, e->loc);
+        if (vol)
+            mark_volatile(b);
         return op_vreg(v, mt);
     }
     case EX_BINARY:
@@ -1217,7 +1277,8 @@ static void lower_init(IrBuilder *b, IrAddr base, Type *type, InitPlan *plan, Sr
                 in->b = op_addr(src, MT_I64);
                 in->size = w->size;
             } else if (w->field && w->field->is_bitfield) {
-                bitfield_store(b, a, w->field, lower_value(b, w->value), loc);
+                bitfield_store(b, a, w->field, lower_value(b, w->value), loc,
+                               is_volatile_type(w->type));
             } else {
                 MachineType mt = ir_mt_of(w->type);
                 IrOperand v = lower_expr(b, w->value);
@@ -1294,7 +1355,35 @@ static int label_block(IrBuilder *b, const char *name, SrcLoc loc)
     l->name = name;
     l->block = new_block(b);
     l->loc = loc;
+    l->vla_depth = vec_len(&b->vla_saves);
     return l->block;
+}
+
+/* The number of VLA scopes that were open where the label was defined. */
+static size_t label_vla_depth(IrBuilder *b, const char *name)
+{
+    for (size_t i = 0; i < vec_len(&b->labels); i++) {
+        LabelRef *l = &vec_get(&b->labels, LabelRef, i);
+        if (l->name == name)
+            return l->vla_depth;
+    }
+    return vec_len(&b->vla_saves);
+}
+
+/* Restores the stack pointer to the value saved when the scope that owns the
+   slot was entered. */
+static void emit_stack_restore(IrBuilder *b, int save_slot, SrcLoc loc)
+{
+    IrInst *in = emit(b, IR_STACK_RESTORE, MT_VOID, loc);
+    in->addr = addr_slot(save_slot, 0);
+}
+
+/* A jump that leaves one or more VLA scopes has to release their storage.
+   Restoring the outermost scope being left releases all of them. */
+static void restore_vla_scopes(IrBuilder *b, size_t depth, SrcLoc loc)
+{
+    if (depth < vec_len(&b->vla_saves))
+        emit_stack_restore(b, vec_get(&b->vla_saves, int, depth), loc);
 }
 
 static void lower_decl(IrBuilder *b, Decl *d)
@@ -1307,6 +1396,18 @@ static void lower_decl(IrBuilder *b, Decl *d)
     }
     int slot = slot_for(b, d);
     if (ty_is_vla(d->type)) {
+        /* The block that declares a VLA saves the stack pointer before its
+           first allocation, so that leaving the block releases the storage. */
+        size_t mark = vec_len(&b->vla_block_mark)
+                          ? vec_get(&b->vla_block_mark, size_t,
+                                    vec_len(&b->vla_block_mark) - 1)
+                          : 0;
+        if (vec_len(&b->vla_saves) == mark) {
+            int save_slot = new_slot_t(b, "__stack_save", 8, 8, false, false, NULL);
+            IrInst *save = emit(b, IR_STACK_SAVE, MT_VOID, d->loc);
+            save->addr = addr_slot(save_slot, 0);
+            vec_push_val(&b->vla_saves, int, save_slot);
+        }
         Expr *size = sema_size_expr(b->sema, d->type, d->loc);
         int sv = lower_value(b, size);
         int p = new_vreg(b, MT_I64);
@@ -1340,8 +1441,10 @@ static void lower_switch(IrBuilder *b, Stmt *st)
     }
 
     vec_push_val(&b->break_stack, int, break_block);
+    vec_push_val(&b->break_vla, size_t, vec_len(&b->vla_saves));
     lower_stmt(b, st->u.switch_.body);
     vec_clear(&b->break_stack);
+    vec_clear(&b->break_vla);
     if (!block_terminated(b))
         emit_jmp(b, break_block, st->loc);
 
@@ -1374,10 +1477,20 @@ static void lower_stmt(IrBuilder *b, Stmt *st)
     if (!st)
         return;
     switch (st->kind) {
-    case ST_COMPOUND:
+    case ST_COMPOUND: {
+        size_t mark = vec_len(&b->vla_saves);
+        vec_push_val(&b->vla_block_mark, size_t, mark);
         for (size_t i = 0; i < st->u.compound.n; i++)
             lower_stmt(b, st->u.compound.items[i]);
+        vec_pop(&b->vla_block_mark);
+        if (vec_len(&b->vla_saves) > mark) {
+            /* falling out of the block releases its VLA storage */
+            if (!block_terminated(b))
+                emit_stack_restore(b, vec_get(&b->vla_saves, int, mark), st->loc);
+            b->vla_saves.len = mark;
+        }
         break;
+    }
     case ST_EXPR:
         lower_expr(b, st->u.expr.e);
         break;
@@ -1415,9 +1528,13 @@ static void lower_stmt(IrBuilder *b, Stmt *st)
         b->cur_block = body_block;
         vec_push_val(&b->break_stack, int, end_block);
         vec_push_val(&b->continue_stack, int, cond_block);
+        vec_push_val(&b->break_vla, size_t, vec_len(&b->vla_saves));
+        vec_push_val(&b->continue_vla, size_t, vec_len(&b->vla_saves));
         lower_stmt(b, st->u.loop.body);
         vec_pop(&b->break_stack);
         vec_pop(&b->continue_stack);
+        vec_pop(&b->break_vla);
+        vec_pop(&b->continue_vla);
         if (!block_terminated(b))
             emit_jmp(b, cond_block, st->loc);
         b->cur_block = end_block;
@@ -1431,9 +1548,13 @@ static void lower_stmt(IrBuilder *b, Stmt *st)
         b->cur_block = body_block;
         vec_push_val(&b->break_stack, int, end_block);
         vec_push_val(&b->continue_stack, int, cond_block);
+        vec_push_val(&b->break_vla, size_t, vec_len(&b->vla_saves));
+        vec_push_val(&b->continue_vla, size_t, vec_len(&b->vla_saves));
         lower_stmt(b, st->u.loop.body);
         vec_pop(&b->break_stack);
         vec_pop(&b->continue_stack);
+        vec_pop(&b->break_vla);
+        vec_pop(&b->continue_vla);
         if (!block_terminated(b))
             emit_jmp(b, cond_block, st->loc);
         b->cur_block = cond_block;
@@ -1456,9 +1577,13 @@ static void lower_stmt(IrBuilder *b, Stmt *st)
         b->cur_block = body_block;
         vec_push_val(&b->break_stack, int, end_block);
         vec_push_val(&b->continue_stack, int, step_block);
+        vec_push_val(&b->break_vla, size_t, vec_len(&b->vla_saves));
+        vec_push_val(&b->continue_vla, size_t, vec_len(&b->vla_saves));
         lower_stmt(b, st->u.for_.body);
         vec_pop(&b->break_stack);
         vec_pop(&b->continue_stack);
+        vec_pop(&b->break_vla);
+        vec_pop(&b->continue_vla);
         if (!block_terminated(b))
             emit_jmp(b, step_block, st->loc);
         b->cur_block = step_block;
@@ -1501,6 +1626,7 @@ static void lower_stmt(IrBuilder *b, Stmt *st)
     }
     case ST_GOTO: {
         int blk = label_block(b, st->u.goto_.name, st->loc);
+        restore_vla_scopes(b, label_vla_depth(b, st->u.goto_.name), st->loc);
         emit_jmp(b, blk, st->loc);
         b->cur_block = new_block(b); /* unreachable continuation */
         break;
@@ -1508,6 +1634,7 @@ static void lower_stmt(IrBuilder *b, Stmt *st)
     case ST_BREAK: {
         if (vec_len(&b->break_stack) > 0) {
             int target = vec_last(&b->break_stack, int);
+            restore_vla_scopes(b, vec_last(&b->break_vla, size_t), st->loc);
             emit_jmp(b, target, st->loc);
         }
         b->cur_block = new_block(b);
@@ -1516,6 +1643,7 @@ static void lower_stmt(IrBuilder *b, Stmt *st)
     case ST_CONTINUE: {
         if (vec_len(&b->continue_stack) > 0) {
             int target = vec_last(&b->continue_stack, int);
+            restore_vla_scopes(b, vec_last(&b->continue_vla, size_t), st->loc);
             emit_jmp(b, target, st->loc);
         }
         b->cur_block = new_block(b);
@@ -1767,6 +1895,10 @@ IrModule *ir_build_module(Sema *sema, TranslationUnit *tu)
     vec_init(&b.string_globals, sema->arena, sizeof(const char *));
     vec_init(&b.static_locals, sema->arena, sizeof(StaticLocal));
     b.static_counter = 0;
+    vec_init(&b.vla_saves, sema->arena, sizeof(int));
+    vec_init(&b.vla_block_mark, sema->arena, sizeof(size_t));
+    vec_init(&b.break_vla, sema->arena, sizeof(size_t));
+    vec_init(&b.continue_vla, sema->arena, sizeof(size_t));
 
     Scope *fs = tu->file_scope;
     for (size_t i = 0; i < vec_len(&fs->decls); i++) {

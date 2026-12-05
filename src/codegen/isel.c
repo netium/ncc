@@ -1545,9 +1545,20 @@ static void select_inst(MFunc *mf, const IrInst *in)
         emit_mov(mf, m_vreg(in->dst), m_reg(RSP), 8, loc);
         break;
     }
-    case IR_STACK_SAVE:
-    case IR_STACK_RESTORE:
+    case IR_STACK_SAVE: {
+        MOperand a = addr_of(mf, &in->addr, loc);
+        MInst *m = emit_at(mf, M_MOV, 8, loc);
+        m->dst = a;
+        m->a = m_reg(RSP);
         break;
+    }
+    case IR_STACK_RESTORE: {
+        MOperand a = addr_of(mf, &in->addr, loc);
+        MInst *m = emit_at(mf, M_MOV, 8, loc);
+        m->dst = m_reg(RSP);
+        m->a = a;
+        break;
+    }
     case IR_MEMCPY:
         sel_memcpy(mf, in);
         break;

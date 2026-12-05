@@ -326,7 +326,8 @@ static void print_inst(StrBuf *sb, const IrInst *in)
         break;
     case IR_STACK_SAVE:
     case IR_STACK_RESTORE:
-        sb_printf(sb, " slot%d", in->dst);
+        sb_putc(sb, ' ');
+        print_addr(sb, &in->addr);
         break;
     case IR_MEMCPY:
     case IR_MEMSET:

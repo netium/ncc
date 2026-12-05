@@ -276,20 +276,25 @@ bool options_parse(Options *o, int argc, char **argv, Arena *arena, Diag *diag)
                 case 'g':
                     o->debug = true;
                     break;
-                case 'O':
-                    if (p[1] == '\0' || p[1] == '1') {
+                case 'O': {
+                    char lvl = p[1];
+                    if (lvl == '\0' || lvl == '1')
                         o->opt_level = 1;
-                    } else if (p[1] == '0') {
+                    else if (lvl == '0')
                         o->opt_level = 0;
-                    } else if (p[1] == '2' || p[1] == '3' || p[1] == 's') {
+                    else if (lvl == '2' || lvl == '3' || lvl == 's')
                         o->opt_level = 1;
-                        p++;
-                    } else {
+                    else {
                         diag_report(diag, ERR_UNKNOWN_OPTION, SRC_LOC_NONE, a);
                         ok = false;
-                        consumed = true;
                     }
+                    if (lvl != '\0' && p[2] != '\0') {
+                        diag_report(diag, ERR_UNKNOWN_OPTION, SRC_LOC_NONE, a);
+                        ok = false;
+                    }
+                    consumed = true;
                     break;
+                }
                 default:
                     diag_report(diag, ERR_UNKNOWN_OPTION, SRC_LOC_NONE, a);
                     ok = false;

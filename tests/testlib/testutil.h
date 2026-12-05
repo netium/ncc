@@ -245,6 +245,25 @@ static inline char *ir_text_of(FrontEnd *fe, const char *src)
     return buf;
 }
 
+/* The IR dump of src after optimisation at the given level. */
+static inline char *ir_text_opt(FrontEnd *fe, const char *src, int level)
+{
+    IrModule *mod = front_end_ir(fe, src);
+    if (!mod)
+        return NULL;
+    ir_optimize(mod, level);
+    char *buf = NULL;
+    size_t len = 0;
+    FILE *f = open_memstream(&buf, &len);
+    if (!f) {
+        test_fail(__FILE__, __LINE__, "cannot open a memory stream");
+        return NULL;
+    }
+    ir_print(mod, f);
+    fclose(f);
+    return buf;
+}
+
 /* The assembly of src, as a malloc'd string. */
 static inline char *asm_text_of(FrontEnd *fe, const char *src)
 {
