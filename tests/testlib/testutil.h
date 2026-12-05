@@ -7,8 +7,10 @@
 #include <string.h>
 
 #include "ast/ast_print.h"
+#include "codegen/cg.h"
 #include "cpp/cpp.h"
 #include "ctx.h"
+#include "ir/ir.h"
 #include "lex/lexer.h"
 #include "parse/parser.h"
 #include "parse/scope.h"
@@ -210,6 +212,60 @@ static inline Decl *front_end_decl(FrontEnd *fe, const char *name)
             return d;
     }
     return NULL;
+}
+
+/* ---- IR and code generation ---- */
+
+/* Runs the front end and builds the IR module. Returns NULL and reports a
+   failure when the source is rejected. */
+static inline IrModule *front_end_ir(FrontEnd *fe, const char *src)
+{
+    if (!front_end_run(fe, src)) {
+        test_fail(__FILE__, __LINE__, "front end rejected: %s", src);
+        return NULL;
+    }
+    return ir_build_module(fe->sema, fe->tu);
+}
+
+/* The IR dump of src, as a malloc'd string. */
+static inline char *ir_text_of(FrontEnd *fe, const char *src)
+{
+    IrModule *mod = front_end_ir(fe, src);
+    if (!mod)
+        return NULL;
+    char *buf = NULL;
+    size_t len = 0;
+    FILE *f = open_memstream(&buf, &len);
+    if (!f) {
+        test_fail(__FILE__, __LINE__, "cannot open a memory stream");
+        return NULL;
+    }
+    ir_print(mod, f);
+    fclose(f);
+    return buf;
+}
+
+/* The assembly of src, as a malloc'd string. */
+static inline char *asm_text_of(FrontEnd *fe, const char *src)
+{
+    IrModule *mod = front_end_ir(fe, src);
+    if (!mod)
+        return NULL;
+    char *buf = NULL;
+    size_t len = 0;
+    FILE *f = open_memstream(&buf, &len);
+    if (!f) {
+        test_fail(__FILE__, __LINE__, "cannot open a memory stream");
+        return NULL;
+    }
+    cg_emit_module(mod, f, fe->ctx->arena, &fe->ctx->diag);
+    fclose(f);
+    if (diag_has_errors(&fe->ctx->diag)) {
+        test_fail(__FILE__, __LINE__, "code generation reported errors for: %s", src);
+        free(buf);
+        return NULL;
+    }
+    return buf;
 }
 
 #endif /* NCC_TESTLIB_TESTUTIL_H */

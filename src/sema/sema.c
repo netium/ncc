@@ -862,7 +862,8 @@ static Expr *check_cond(Sema *s, Expr *e)
         if (ty_is_void(tb) || ty_is_void(fb))
             rt = ty_pointer(s->arena, ty_qualified(s->arena, ty_basic(TY_VOID),
                                                    ty_quals(tb) | ty_quals(fb)));
-        else if (ty_compatible(tb, fb))
+        else if (ty_compatible(ty_unqual(s->arena, tb), ty_unqual(s->arena, fb)))
+            /* differently qualified versions of compatible types combine */
             rt = ty_pointer(s->arena, ty_qualified(s->arena, tb, ty_quals(tb) | ty_quals(fb)));
         else {
             diag_report(s->diag, ERR_PTR_MISMATCH, e->loc, ty_str(t->type, s->arena),

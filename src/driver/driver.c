@@ -68,7 +68,8 @@ static const char *drv_temp(Driver *d, const char *suffix)
 
 static FILE *drv_open_out(const char *path)
 {
-    if (!path)
+    /* NULL and "-" both mean the standard output */
+    if (!path || strcmp(path, "-") == 0)
         return stdout;
     FILE *f = fopen(path, "wb");
     if (!f)

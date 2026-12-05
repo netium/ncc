@@ -113,7 +113,8 @@ typedef enum {
     M_AND_IMM,  /* dst &= imm */
     M_OR_IMM,
     M_ADD_IMM,
-    M_XOR_IMM
+    M_XOR_IMM,
+    M_GOTPCREL /* dst = the address of an external symbol, through the GOT */
 } MOp;
 
 /* x86 condition codes. */
@@ -252,7 +253,8 @@ typedef struct JumpTable {
 /* ---- per-function code generation ---- */
 
 typedef struct MFunc {
-    const IrFunc *fn;
+    const IrFunc   *fn;
+    const IrModule *mod; /* the module, to tell defined symbols from external ones */
     Frame         frame;
     Vec           blocks; /* MBlock, one per IR block */
     Vec           vreg_reg;   /* Reg per virtual register; REG_NONE when spilled */
@@ -280,6 +282,7 @@ MOperand m_imm(uint64_t v);
 MOperand m_sym(const char *s);
 MOperand m_label(int l);
 MOperand m_mem(Reg base, int64_t disp);
+MOperand m_mem_vreg(int base_vreg, int index_vreg, unsigned scale, int64_t disp);
 MOperand m_none(void);
 
 #endif /* NCC_CODEGEN_MACH_H */

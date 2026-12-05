@@ -71,8 +71,8 @@ $(BUILD)/test-unit: $(TEST_OBJS) $(UNIT_OBJS) $(LIBNCC)
 $(BUILD)/test-component: $(TEST_OBJS) $(COMP_OBJS) $(LIBNCC) $(NCC)
 	$(CC) $(ALL_CFLAGS) $(LDFLAGS) -o $@ $(TEST_OBJS) $(COMP_OBJS) $(LIBNCC)
 
-$(BUILD)/test-system: $(TEST_OBJS) $(SYS_OBJS) $(NCC)
-	$(CC) $(ALL_CFLAGS) $(LDFLAGS) -o $@ $(TEST_OBJS) $(SYS_OBJS)
+$(BUILD)/test-system: $(TEST_OBJS) $(SYS_OBJS) $(LIBNCC) $(NCC)
+	$(CC) $(ALL_CFLAGS) $(LDFLAGS) -o $@ $(TEST_OBJS) $(SYS_OBJS) $(LIBNCC)
 
 test-unit: $(BUILD)/test-unit
 	$(BUILD)/test-unit

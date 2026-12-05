@@ -81,6 +81,7 @@ bool cg_emit_module(const IrModule *mod, FILE *out, Arena *arena, Diag *diag)
         MFunc mf;
         memset(&mf, 0, sizeof mf);
         mf.fn = vec_get(&mod->funcs, IrFunc *, i);
+        mf.mod = mod;
         mf.arena = arena;
         mf.diag = diag;
         vec_init(&mf.vreg_reg, arena, sizeof(Reg));

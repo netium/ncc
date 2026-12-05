@@ -1,0 +1,316 @@
+module {
+  func @dmul(slot0, slot1) -> f64 {
+    ; slot0 a size 8 align 8 param
+    ; slot1 b size 8 align 8 param
+  bb0:
+    %0 = load f64 [slot0]
+    %1 = load f64 [slot1]
+    %2 = mul f64 %0, %1
+    ret %2
+  bb1:
+    ret 0
+  }
+  func @fadd(slot0, slot1) -> f32 {
+    ; slot0 a size 4 align 4 param
+    ; slot1 b size 4 align 4 param
+  bb0:
+    %0 = load f32 [slot0]
+    %1 = load f32 [slot1]
+    %2 = add f32 %0, %1
+    ret %2
+  bb1:
+    ret 0
+  }
+  func @from_int(slot0) -> f64 {
+    ; slot0 x size 4 align 4 param
+  bb0:
+    %0 = load i32 [slot0]
+    %1 = conv f64 si2f %0
+    ret %1
+  bb1:
+    ret 0
+  }
+  func @from_unsigned(slot0) -> f32 {
+    ; slot0 x size 4 align 4 param
+  bb0:
+    %0 = load i32 [slot0]
+    %1 = conv f32 ui2f %0
+    ret %1
+  bb1:
+    ret 0
+  }
+  func @to_int(slot0) -> i32 {
+    ; slot0 x size 8 align 8 param
+  bb0:
+    %0 = load f64 [slot0]
+    %1 = conv i32 f2si %0
+    ret %1
+  bb1:
+    ret 0
+  }
+  func @to_unsigned(slot0) -> i32 {
+    ; slot0 x size 8 align 8 param
+  bb0:
+    %0 = load f64 [slot0]
+    %1 = conv i32 f2ui %0
+    ret %1
+  bb1:
+    ret 0
+  }
+  func @negate(slot0) -> f64 {
+    ; slot0 x size 8 align 8 param
+  bb0:
+    %0 = load f64 [slot0]
+    %1 = neg f64 %0
+    ret %1
+  bb1:
+    ret 0
+  }
+  func @less(slot0, slot1) -> i32 {
+    ; slot0 a size 8 align 8 param
+    ; slot1 b size 8 align 8 param
+  bb0:
+    %0 = load f64 [slot0]
+    %1 = load f64 [slot1]
+    %2 = cmp f64 slt %0, %1
+    ret %2
+  bb1:
+    ret 0
+  }
+  func @equal(slot0, slot1) -> i32 {
+    ; slot0 a size 8 align 8 param
+    ; slot1 b size 8 align 8 param
+  bb0:
+    %0 = load f64 [slot0]
+    %1 = load f64 [slot1]
+    %2 = cmp f64 eq %0, %1
+    ret %2
+  bb1:
+    ret 0
+  }
+  func @accumulate(slot0) -> f64 {
+    ; slot0 n size 4 align 4 param
+    ; slot1 total size 8 align 8
+    ; slot2 i size 4 align 4
+  bb0:
+    store f64 [slot1], 0
+    store i32 [slot2], 0
+    jmp bb1
+  bb1:
+    %0 = load i32 [slot2]
+    %1 = load i32 [slot0]
+    %2 = cmp i32 slt %0, %1
+    br void %2, bb2, bb4
+  bb2:
+    %3 = load f64 [slot1]
+    %4 = load i32 [slot2]
+    %5 = conv f64 si2f %4
+    %6 = mul f64 %5, 0.5
+    %7 = add f64 %3, %6
+    store f64 [slot1], %7
+    jmp bb3
+  bb3:
+    %8 = load i32 [slot2]
+    %9 = mov i32 1
+    %10 = add i32 %8, %9
+    store i32 [slot2], %10
+    jmp bb1
+  bb4:
+    %11 = load f64 [slot1]
+    ret %11
+  bb5:
+    ret 0
+  }
+  func @mixed(slot0, slot1, slot2) -> f32 {
+    ; slot0 f size 4 align 4 param
+    ; slot1 d size 8 align 8 param
+    ; slot2 i size 4 align 4 param
+  bb0:
+    %0 = load f32 [slot0]
+    %1 = load f64 [slot1]
+    %2 = conv f32 ftrunc %1
+    %3 = add f32 %0, %2
+    %4 = load i32 [slot2]
+    %5 = conv f32 si2f %4
+    %6 = add f32 %3, %5
+    ret %6
+  bb1:
+    ret 0
+  }
+  func @main() -> i32 {
+    ; slot0 failures size 4 align 4
+    ; slot1 zero size 8 align 8
+  bb0:
+    store i32 [slot0], 0
+    %0 = call f64 @dmul(2.5, 4)
+    %1 = cmp f64 ne %0, 10
+    br void %1, bb1, bb2
+  bb1:
+    %2 = load i32 [slot0]
+    %3 = mov i32 1
+    %4 = add i32 %2, %3
+    store i32 [slot0], %4
+    jmp bb3
+  bb2:
+    jmp bb3
+  bb3:
+    %5 = call f32 @fadd(1.5, 2.25)
+    %6 = cmp f32 ne %5, 3.75
+    br void %6, bb4, bb5
+  bb4:
+    %7 = load i32 [slot0]
+    %8 = mov i32 1
+    %9 = add i32 %7, %8
+    store i32 [slot0], %9
+    jmp bb6
+  bb5:
+    jmp bb6
+  bb6:
+    %10 = neg i32 7
+    %11 = call f64 @from_int(%10)
+    %12 = neg f64 7
+    %13 = cmp f64 ne %11, %12
+    br void %13, bb7, bb8
+  bb7:
+    %14 = load i32 [slot0]
+    %15 = mov i32 1
+    %16 = add i32 %14, %15
+    store i32 [slot0], %16
+    jmp bb9
+  bb8:
+    jmp bb9
+  bb9:
+    %17 = call f32 @from_unsigned(4000000000)
+    %18 = cmp f32 ne %17, 4e+09
+    br void %18, bb10, bb11
+  bb10:
+    %19 = load i32 [slot0]
+    %20 = mov i32 1
+    %21 = add i32 %19, %20
+    store i32 [slot0], %21
+    jmp bb12
+  bb11:
+    jmp bb12
+  bb12:
+    %22 = call i32 @to_int(3.99)
+    %23 = cmp i32 ne %22, 3
+    br void %23, bb13, bb16
+  bb13:
+    %28 = load i32 [slot0]
+    %29 = mov i32 1
+    %30 = add i32 %28, %29
+    store i32 [slot0], %30
+    jmp bb15
+  bb14:
+    jmp bb15
+  bb15:
+    %31 = call i32 @to_unsigned(4.29497e+09)
+    %32 = cmp i32 ne %31, 4294967295
+    br void %32, bb17, bb18
+  bb16:
+    %24 = neg f64 3.99
+    %25 = call i32 @to_int(%24)
+    %26 = neg i32 3
+    %27 = cmp i32 ne %25, %26
+    br void %27, bb13, bb14
+  bb17:
+    %33 = load i32 [slot0]
+    %34 = mov i32 1
+    %35 = add i32 %33, %34
+    store i32 [slot0], %35
+    jmp bb19
+  bb18:
+    jmp bb19
+  bb19:
+    %36 = call f64 @negate(2.5)
+    %37 = neg f64 2.5
+    %38 = cmp f64 ne %36, %37
+    br void %38, bb20, bb21
+  bb20:
+    %39 = load i32 [slot0]
+    %40 = mov i32 1
+    %41 = add i32 %39, %40
+    store i32 [slot0], %41
+    jmp bb22
+  bb21:
+    jmp bb22
+  bb22:
+    %42 = call i32 @less(1, 2)
+    br void %42, bb26, bb23
+  bb23:
+    %44 = load i32 [slot0]
+    %45 = mov i32 1
+    %46 = add i32 %44, %45
+    store i32 [slot0], %46
+    jmp bb25
+  bb24:
+    jmp bb25
+  bb25:
+    %47 = call i32 @equal(1.5, 1.5)
+    br void %47, bb30, bb27
+  bb26:
+    %43 = call i32 @less(2, 1)
+    br void %43, bb23, bb24
+  bb27:
+    %49 = load i32 [slot0]
+    %50 = mov i32 1
+    %51 = add i32 %49, %50
+    store i32 [slot0], %51
+    jmp bb29
+  bb28:
+    jmp bb29
+  bb29:
+    %52 = call f64 @accumulate(4)
+    %53 = add f64 0, 0.5
+    %54 = add f64 %53, 1
+    %55 = add f64 %54, 1.5
+    %56 = cmp f64 ne %52, %55
+    br void %56, bb31, bb32
+  bb30:
+    %48 = call i32 @equal(1.5, 2.5)
+    br void %48, bb27, bb28
+  bb31:
+    %57 = load i32 [slot0]
+    %58 = mov i32 1
+    %59 = add i32 %57, %58
+    store i32 [slot0], %59
+    jmp bb33
+  bb32:
+    jmp bb33
+  bb33:
+    %60 = call f32 @mixed(1, 2, 3)
+    %61 = cmp f32 ne %60, 6
+    br void %61, bb34, bb35
+  bb34:
+    %62 = load i32 [slot0]
+    %63 = mov i32 1
+    %64 = add i32 %62, %63
+    store i32 [slot0], %64
+    jmp bb36
+  bb35:
+    jmp bb36
+  bb36:
+    store f64 [slot1], 0
+    %65 = load f64 [slot1]
+    %66 = load f64 [slot1]
+    %67 = sdiv f64 %65, %66
+    %68 = load f64 [slot1]
+    %69 = load f64 [slot1]
+    %70 = sdiv f64 %68, %69
+    %71 = cmp f64 eq %67, %70
+    br void %71, bb37, bb38
+  bb37:
+    %72 = load i32 [slot0]
+    %73 = mov i32 1
+    %74 = add i32 %72, %73
+    store i32 [slot0], %74
+    jmp bb39
+  bb38:
+    jmp bb39
+  bb39:
+    %75 = load i32 [slot0]
+    ret %75
+  bb40:
+    ret 0
+  }
+}

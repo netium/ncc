@@ -576,6 +576,11 @@ static void put_inst(StrBuf *sb, const MFunc *mf, const MInst *in)
         put_operand(sb, &in->dst, 4);
         sb_putc(sb, '\n');
         return;
+    case M_GOTPCREL:
+        sb_printf(sb, "    movq _%s@GOTPCREL(%%rip), ", in->sym);
+        put_operand(sb, &in->dst, 8);
+        sb_putc(sb, '\n');
+        return;
     case M_SUB_RSP:
     case M_ADD_RSP:
     case M_AND_RSP:

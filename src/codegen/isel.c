@@ -88,6 +88,17 @@ MOperand m_mem(Reg base, int64_t disp)
     return m;
 }
 
+MOperand m_mem_vreg(int base_vreg, int index_vreg, unsigned scale, int64_t disp)
+{
+    MOperand m = m_base();
+    m.kind = MOP_MEM;
+    m.vreg = base_vreg;
+    m.index_vreg = index_vreg;
+    m.scale = scale ? scale : 1;
+    m.disp = disp;
+    return m;
+}
+
 MOperand m_none(void)
 {
     return m_base();
@@ -145,7 +156,23 @@ static MOperand addr_add(MOperand m, int64_t disp)
     return m;
 }
 
-static MOperand addr_of(MFunc *mf, const IrAddr *a)
+/* Whether the symbol is defined in this translation unit. */
+static bool sym_is_defined(const MFunc *mf, const char *sym)
+{
+    if (!mf->mod || !sym)
+        return false;
+    for (size_t i = 0; i < vec_len(&mf->mod->globals); i++) {
+        const IrGlobal *g = vec_get(&mf->mod->globals, IrGlobal *, i);
+        if (g->name && strcmp(g->name, sym) == 0)
+            return true;
+    }
+    return false;
+}
+
+/* The address of a global object. An object that is defined elsewhere is
+   reached through the GOT, which is the only form the Mach-O linker accepts
+   for data that lives in a dynamic library. */
+static MOperand addr_of(MFunc *mf, const IrAddr *a, SrcLoc loc)
 {
     MOperand m = m_base();
     m.kind = MOP_MEM;
@@ -160,8 +187,17 @@ static MOperand addr_of(MFunc *mf, const IrAddr *a)
         m.disp = a->disp;
         break;
     case ADDR_GLOBAL:
-        m.sym = a->sym;
-        m.disp = a->disp;
+        if (sym_is_defined(mf, a->sym)) {
+            m.sym = a->sym;
+            m.disp = a->disp;
+        } else {
+            int v = new_vreg(mf, REG_GPR);
+            MInst *got = emit_at(mf, M_GOTPCREL, 8, loc);
+            got->dst = m_vreg(v);
+            got->sym = a->sym;
+            m.vreg = v;
+            m.disp = a->disp;
+        }
         break;
     }
     if (a->index >= 0)
@@ -169,7 +205,7 @@ static MOperand addr_of(MFunc *mf, const IrAddr *a)
     return m;
 }
 
-static MOperand operand_of(MFunc *mf, const IrOperand *o)
+static MOperand operand_of(MFunc *mf, const IrOperand *o, SrcLoc loc)
 {
     switch (o->kind) {
     case OP_VREG:
@@ -177,7 +213,7 @@ static MOperand operand_of(MFunc *mf, const IrOperand *o)
     case OP_IMM:
         return m_imm(o->imm);
     case OP_ADDR:
-        return addr_of(mf, &o->addr);
+        return addr_of(mf, &o->addr, loc);
     }
     return m_none();
 }
@@ -210,10 +246,11 @@ static void emit_mov(MFunc *mf, MOperand dst, MOperand src, unsigned size, SrcLo
 static MOperand value_of(MFunc *mf, const IrOperand *o, SrcLoc loc)
 {
     if (o->kind == OP_ADDR) {
+        MOperand a = addr_of(mf, &o->addr, loc);
         int v = new_vreg(mf, REG_GPR);
         MInst *m = emit_at(mf, M_LEA, 8, loc);
         m->dst = m_vreg(v);
-        m->a = addr_of(mf, &o->addr);
+        m->a = a;
         return m_vreg(v);
     }
     if (o->kind == OP_IMM && (o->ty == MT_F32 || o->ty == MT_F64)) {
@@ -224,7 +261,7 @@ static MOperand value_of(MFunc *mf, const IrOperand *o, SrcLoc loc)
         m->a = float_const(mf, o->imm, mt_size(o->ty));
         return m_vreg(v);
     }
-    return operand_of(mf, o);
+    return operand_of(mf, o, loc);
 }
 
 /* An immediate that does not fit a 32-bit signed field must be
@@ -847,7 +884,7 @@ static void sel_call(MFunc *mf, const IrInst *in)
         const ArgPlace *pl = &places[i];
         if (pl->in_regs)
             continue;
-        MOperand src = operand_of(mf, &arg->op);
+        MOperand src = operand_of(mf, &arg->op, loc);
         if (arg->is_aggregate) {
             copy_bytes(mf, m_mem(RSP, pl->stack_off), src, arg->size, loc);
         } else {
@@ -863,7 +900,7 @@ static void sel_call(MFunc *mf, const IrInst *in)
         const ArgPlace *pl = &places[i];
         if (!pl->in_regs)
             continue;
-        MOperand src = operand_of(mf, &arg->op);
+        MOperand src = operand_of(mf, &arg->op, loc);
         if (arg->is_aggregate) {
             for (int k = 0; k < pl->nclasses; k++) {
                 uint64_t off = (uint64_t)k * 8;
@@ -919,7 +956,7 @@ static void sel_call(MFunc *mf, const IrInst *in)
         ra.scale = 1;
         MInst *m = emit_at(mf, M_LEA, 8, loc);
         m->dst = m_reg(RDI);
-        m->a = addr_of(mf, &ra);
+        m->a = addr_of(mf, &ra, loc);
     }
     if (c->variadic) {
         MInst *m = emit_at(mf, M_MOV, 4, loc);
@@ -948,7 +985,7 @@ static void sel_call(MFunc *mf, const IrInst *in)
             ra.base = c->ret_slot;
             ra.index = -1;
             ra.scale = 1;
-            MOperand dst = addr_of(mf, &ra);
+            MOperand dst = addr_of(mf, &ra, loc);
             int nint_r = 0, nsse_r = 0;
             for (int k = 0; k < ri.nclasses; k++) {
                 uint64_t off = (uint64_t)k * 8;
@@ -1001,8 +1038,8 @@ static void sel_call(MFunc *mf, const IrInst *in)
 static void sel_memcpy(MFunc *mf, const IrInst *in)
 {
     SrcLoc loc = in->loc;
-    MOperand dst = addr_of(mf, &in->addr);
-    MOperand src = operand_of(mf, &in->b);
+    MOperand dst = addr_of(mf, &in->addr, loc);
+    MOperand src = operand_of(mf, &in->b, loc);
     if (in->size <= 16) {
         copy_bytes(mf, dst, src, in->size, loc);
         return;
@@ -1020,7 +1057,7 @@ static void sel_memcpy(MFunc *mf, const IrInst *in)
 static void sel_memset(MFunc *mf, const IrInst *in)
 {
     SrcLoc loc = in->loc;
-    MOperand dst = addr_of(mf, &in->addr);
+    MOperand dst = addr_of(mf, &in->addr, loc);
     uint64_t value = in->a.kind == OP_IMM ? in->a.imm : 0;
     if (in->size <= 16) {
         fill_bytes(mf, dst, value, in->size, loc);
@@ -1041,7 +1078,7 @@ static void sel_memset(MFunc *mf, const IrInst *in)
 static void sel_va_start(MFunc *mf, const IrInst *in)
 {
     SrcLoc loc = in->loc;
-    MOperand ap = addr_of(mf, &in->addr);
+    MOperand ap = addr_of(mf, &in->addr, loc);
     const Frame *fr = &mf->frame;
     MInst *m = emit_at(mf, M_MOV, 4, loc);
     m->dst = addr_add(ap, 0);
@@ -1066,7 +1103,7 @@ static void sel_va_start(MFunc *mf, const IrInst *in)
 static void sel_va_arg(MFunc *mf, const IrInst *in)
 {
     SrcLoc loc = in->loc;
-    MOperand ap = addr_of(mf, &in->addr);
+    MOperand ap = addr_of(mf, &in->addr, loc);
     uint64_t size = in->size;
     unsigned align = in->align ? in->align : 8;
     bool is_float = is_float_mt(in->ty);
@@ -1157,7 +1194,7 @@ static void sel_va_arg(MFunc *mf, const IrInst *in)
     m->dst = addr_add(ap, 8);
     m->a = m_reg(RDX);
     /* copy into the destination slot */
-    MOperand dst = operand_of(mf, &in->b);
+    MOperand dst = operand_of(mf, &in->b, loc);
     copy_bytes(mf, dst, m_mem(RAX, 0), size, loc);
     (void)reg_blk;
     (void)mem_blk;
@@ -1273,9 +1310,10 @@ static void select_inst(MFunc *mf, const IrInst *in)
     case IR_MOV: {
         MOperand dst = m_vreg(in->dst);
         if (in->a.kind == OP_ADDR) {
+            MOperand a = addr_of(mf, &in->a.addr, loc);
             MInst *m = emit_at(mf, M_LEA, 8, loc);
             m->dst = dst;
-            m->a = addr_of(mf, &in->a.addr);
+            m->a = a;
             break;
         }
         if (is_float_mt(in->ty)) {
@@ -1291,7 +1329,7 @@ static void select_inst(MFunc *mf, const IrInst *in)
     }
     case IR_LOAD: {
         MOperand dst = m_vreg(in->dst);
-        MOperand a = addr_of(mf, &in->addr);
+        MOperand a = addr_of(mf, &in->addr, loc);
         MInst *m;
         if (in->ty == MT_F32)
             m = emit_at(mf, M_MOVSS, 4, loc);
@@ -1309,7 +1347,7 @@ static void select_inst(MFunc *mf, const IrInst *in)
         break;
     }
     case IR_STORE: {
-        MOperand a = addr_of(mf, &in->addr);
+        MOperand a = addr_of(mf, &in->addr, loc);
         MOperand v = value_sized(mf, &in->a, in->ty, in->flags, loc);
         unsigned sz = mt_size(in->ty);
         if (in->ty == MT_F32 || in->ty == MT_F64) {
@@ -1328,9 +1366,10 @@ static void select_inst(MFunc *mf, const IrInst *in)
         break;
     }
     case IR_ADDR: {
+        MOperand a = addr_of(mf, &in->addr, loc);
         MInst *m = emit_at(mf, M_LEA, 8, loc);
         m->dst = m_vreg(in->dst);
-        m->a = addr_of(mf, &in->addr);
+        m->a = a;
         break;
     }
     case IR_ADD:
