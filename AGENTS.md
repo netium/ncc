@@ -81,10 +81,17 @@ make test-unit / test-component / test-system / test-sanitize
 
 ## Conventions
 
-- Work on a feature branch; merge into `main` only when `make test` and
-  `make test-sanitize` pass. Nothing is pushed unless asked.
+- Every change, including documentation, goes on a branch, never directly on
+  `main`. Name branches `feat/<topic>` for code and `docs/<topic>` for
+  documentation.
+- Merge into `main` with `git merge --no-ff` and the subject
+  `Merge <branch>: <summary>`. A branch that touches code merges only when
+  `make test` and `make test-sanitize` pass; a branch that touches only
+  Markdown files needs no test run. Nothing is pushed unless asked.
 - Commit messages: a short imperative subject plus a body listing the
-  behaviour changes.
+  behaviour changes. No AI co-author or "Generated with" trailers.
 - `README.md` documents the command line; keep it in step with
   `src/driver/options.c`.
-- Any code change shall be on a branch instead of directly on master/main branch.
+- `design.md` records progress in two places, the **Status** line at the top
+  and the paragraph after the milestone table in §19; keep them consistent.
+- Text files end with a newline.
