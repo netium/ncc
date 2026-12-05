@@ -89,6 +89,15 @@ DIAG(ERR_ENUM_NONCONST,        ERROR, NONE, "enumerator value is not an integer 
 DIAG(ERR_INIT_DESIGNATOR,      ERROR, NONE, "designator in initializer for scalar type")
 DIAG(ERR_TOO_MANY_INIT,        ERROR, NONE, "excess elements in initializer")
 DIAG(ERR_NO_DECL,              ERROR, NONE, "declaration does not declare anything")
+DIAG(ERR_NO_COMPLEX,           ERROR, NONE, "_Complex and _Imaginary are not supported")
+DIAG(ERR_UNNAMED_PARAM,        ERROR, NONE, "parameter name omitted in function definition")
+DIAG(ERR_VARIADIC_ONLY,        ERROR, NONE, "a named parameter is required before '...'")
+DIAG(ERR_TYPEDEF_INIT,         ERROR, NONE, "a typedef cannot have an initializer")
+DIAG(ERR_MEMBER_STORAGE,       ERROR, NONE, "a struct or union member cannot have a storage class")
+DIAG(ERR_ENUM_TAG,             ERROR, NONE, "enum type '%s' is not complete")
+DIAG(ERR_DUP_MEMBER,           ERROR, NONE, "duplicate member '%s'")
+DIAG(ERR_FIELD_FUNCTION,       ERROR, NONE, "field '%s' declared as a function")
+DIAG(ERR_FIELD_VLA,            ERROR, NONE, "field '%s' has a variably modified type")
 
 /* ---- semantic analysis ---- */
 DIAG(ERR_UNDECLARED,           ERROR, NONE, "use of undeclared identifier '%s'")
@@ -114,6 +123,7 @@ DIAG(ERR_VLA_MEMBER,           ERROR, NONE, "variable-length array cannot be a s
 DIAG(ERR_VLA_LINKAGE,          ERROR, NONE, "identifier with variably modified type must have block scope")
 DIAG(ERR_CONST_OVERFLOW,       ERROR, NONE, "overflow in constant expression")
 DIAG(ERR_NOT_CONST,            ERROR, NONE, "expression is not an integer constant expression")
+DIAG(ERR_ARRAY_SIZE,           ERROR, NONE, "array size must be greater than zero")
 DIAG(ERR_DIV_ZERO_CONST,       ERROR, NONE, "division by zero in constant expression")
 DIAG(ERR_SIZEOF_FUNC,          ERROR, NONE, "invalid application of 'sizeof' to a function type")
 DIAG(ERR_SIZEOF_BITFIELD,      ERROR, NONE, "invalid application of 'sizeof' to a bit-field")

@@ -1,0 +1,95 @@
+TranslationUnit
+  RecordDecl struct Point size=8 align=4
+    Field x type=int offset=0
+    Field y type=int offset=4
+  RecordDecl struct Nested size=24 align=8
+    Field p type=struct Point offset=0
+    Field tag type=char offset=8
+    Field next type=struct Nested * offset=16
+  RecordDecl union Value size=4 align=4
+    Field i type=int offset=0
+    Field f type=float offset=0
+    Field bytes type=char [4] offset=0
+  EnumDecl Color
+    Enumerator RED = 0
+    Enumerator GREEN = 5
+    Enumerator BLUE = 6
+    Enumerator PURPLE = -1
+  RecordDecl struct Bits size=8 align=4
+    Field a type=unsigned int offset=0 bits=0+3
+    Field b type=unsigned int offset=0 bits=3+5
+    Field c type=int offset=0 bits=8+20
+    Field <anonymous> type=unsigned int offset=4 bits=0+0
+    Field d type=unsigned int offset=4 bits=0+1
+  RecordDecl struct Flex size=4 align=4
+    Field n type=int offset=0
+    Field data type=char [] offset=4 flexible
+  TypedefDecl Int type=int sc=typedef
+  TypedefDecl IntPtr type=int * sc=typedef
+  TypedefDecl Fn type=int (*)(int, char) sc=typedef
+  VarDecl g_int type=int sc=none tentative external
+  VarDecl s_int type=int sc=static tentative internal
+  VarDecl e_int type=int sc=extern external
+  VarDecl cv_int type=const volatile int sc=none external
+    InitExpr
+      IntLit 1 type=int const=1
+  VarDecl ull type=unsigned long long sc=none tentative external
+  VarDecl ld type=long double sc=none tentative external
+  VarDecl flag type=_Bool sc=none tentative external
+  VarDecl p type=int * sc=none tentative external
+  VarDecl pp type=int ** sc=none tentative external
+  VarDecl a10 type=int [10] sc=none tentative external
+  VarDecl a2d type=int [3][4] sc=none tentative external
+  VarDecl ap type=int *[5] sc=none tentative external
+  VarDecl pa type=int (*)[5] sc=none tentative external
+  VarDecl fp type=int (*)(void) sc=none tentative external
+  VarDecl fpa type=int (*[2])(char) sc=none tentative external
+  VarDecl cp type=char * const sc=none external
+    InitExpr
+      IntLit 0 type=int const=0
+  VarDecl vcp type=const char * volatile sc=none tentative external
+  VarDecl ti type=int sc=none tentative external
+  VarDecl tip type=int * sc=none tentative external
+  VarDecl fn type=int (*)(int, char) sc=none tentative external
+  VarDecl origin type=struct Point sc=none tentative external
+  VarDecl ppoint type=struct Point * sc=none tentative external
+  EnumConst RED type=enum Color sc=none
+  EnumConst GREEN type=enum Color sc=none
+    InitExpr
+      IntLit 5 type=int const=5
+  EnumConst BLUE type=enum Color sc=none
+  EnumConst PURPLE type=enum Color sc=none
+    InitExpr
+      Unary - type=int
+        IntLit 1 type=int const=1
+  FuncDecl func type=int (int, char, double) sc=none external
+  FuncDecl variadic type=int (const char *, ...) sc=none external
+  FuncDecl noargs type=int () sc=none external
+  FuncDecl old_style type=int (...) sc=none external
+  FuncDecl param_adjust type=void (int *, int (*)(void), int (*)[3]) sc=none external
+  FuncDecl inline_fn type=int (int) sc=static inline internal
+    ParamDecl x type=int sc=none
+    CompoundStmt
+      ReturnStmt
+        Binary + type=int
+          Ident x type=int lvalue
+          IntLit 1 type=int const=1
+  VarDecl tentative type=int sc=none external
+    InitExpr
+      IntLit 3 type=int const=3
+  FuncDecl use_decls type=int (void) sc=none external
+    CompoundStmt
+      ReturnStmt
+        Binary + type=int
+          Binary + type=int
+            Binary + type=int
+              Binary + type=int
+                Ident s_int type=int lvalue
+                Call type=int
+                  Implicit func-decay type=int (*)(int)
+                    Ident inline_fn type=int (int)
+                  IntLit 1 type=int const=1
+              Ident g_int type=int lvalue
+            Ident ti type=int lvalue
+          Deref type=int lvalue
+            Ident tip type=int * lvalue

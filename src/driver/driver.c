@@ -5,10 +5,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "ast/ast_print.h"
 #include "cpp/cpp.h"
 #include "driver/options.h"
 #include "lex/lexer.h"
+#include "parse/parser.h"
 #include "platform/platform.h"
+#include "sema/sema.h"
+#include "util/strbuf.h"
 
 #ifndef NCC_PREFIX
 #define NCC_PREFIX "/usr/local"
@@ -195,7 +199,7 @@ static void drv_dump_tokens(Driver *d, const Token *toks, size_t n, FILE *out)
         if (t->kind == TK_PUNCT)
             fprintf(out, " '%s'", punct_str((Punct)t->id));
         else if (t->kind == TK_IDENT && t->id != 0)
-            fprintf(out, " '%s' keyword", keyword_str((Keyword)t->id));
+            fprintf(out, " '%s' keyword %s", t->text, keyword_str((Keyword)t->id));
         else
             fprintf(out, " '%.*s'", (int)t->len, t->text);
         if (t->flags & TF_MACRO)
@@ -234,21 +238,74 @@ static bool drv_preprocess(Driver *d, const InputFile *in, const char *out_path)
     return true;
 }
 
+/* Runs the front end: preprocess, convert, parse, check. */
+static bool drv_front_end(Driver *d, const InputFile *in, TranslationUnit **tu_out,
+                          Sema **sema_out)
+{
+    uint32_t file_id = 0;
+    if (!drv_load_input(d, in, &file_id))
+        return false;
+    Cpp *cpp = drv_make_cpp(d);
+    size_t n = 0;
+    Token *pp = cpp_run(cpp, file_id, &n);
+    if (diag_has_errors(&d->ctx->diag))
+        return false;
+
+    size_t nt = 0;
+    Token *toks = lex_convert(d->ctx->arena, &d->ctx->diag, pp, n, &nt);
+    if (d->opts->dump_tokens) {
+        FILE *out = drv_open_out(NULL);
+        if (!out)
+            return false;
+        drv_dump_tokens(d, toks, nt, out);
+        drv_close_out(out, NULL);
+        *tu_out = NULL;
+        *sema_out = NULL;
+        return true; /* the dump replaces the rest of the pipeline */
+    }
+    if (diag_has_errors(&d->ctx->diag))
+        return false;
+
+    Parser *p = parser_create(d->ctx, toks, nt);
+    TranslationUnit *tu = parse_translation_unit(p);
+    if (diag_has_errors(&d->ctx->diag))
+        return false;
+
+    Sema *sema = sema_create(d->ctx, tu);
+    bool ok = sema_check(sema);
+    if (d->opts->dump_ast) {
+        StrBuf sb;
+        sb_init(&sb, d->ctx->arena);
+        ast_print(&sb, tu, d->ctx->arena);
+        FILE *out = drv_open_out(NULL);
+        if (out) {
+            fputs(sb_str(&sb), out);
+            drv_close_out(out, NULL);
+        }
+        *tu_out = tu;
+        *sema_out = sema;
+        return true; /* the dump replaces the rest of the pipeline */
+    }
+    *tu_out = tu;
+    *sema_out = sema;
+    return ok;
+}
+
 static bool drv_compile_c(Driver *d, const InputFile *in, const char *out_path)
 {
-    switch (d->opts->stage) {
-    case STAGE_PREPROCESS:
+    if (d->opts->stage == STAGE_PREPROCESS)
         return drv_preprocess(d, in, out_path);
-    default: {
-        /* Stages after preprocessing are added by later milestones. */
-        uint32_t file_id = 0;
-        if (!drv_load_input(d, in, &file_id))
-            return false;
-        diag_report(&d->ctx->diag, ERR_UNSUPPORTED_OPTION, SRC_LOC_NONE,
-                    "this compilation stage");
+
+    TranslationUnit *tu = NULL;
+    Sema *sema = NULL;
+    if (!drv_front_end(d, in, &tu, &sema))
         return false;
-    }
-    }
+    if (d->opts->stage == STAGE_SYNTAX || d->opts->dump_tokens || d->opts->dump_ast)
+        return true;
+
+    /* Code generation is added by a later milestone. */
+    diag_report(&d->ctx->diag, ERR_UNSUPPORTED_OPTION, SRC_LOC_NONE, "code generation");
+    return false;
 }
 
 /* ---- external tools ---- */
@@ -382,7 +439,8 @@ static int drv_run(Driver *d)
         }
     }
 
-    if (o->stage == STAGE_LINK && d->status == 0) {
+    bool dump_only = o->dump_tokens || o->dump_ast || o->dump_ir;
+    if (o->stage == STAGE_LINK && !dump_only && d->status == 0) {
         const char *out = o->output ? o->output : "a.out";
         if (!drv_link(d, out))
             d->status = 1;

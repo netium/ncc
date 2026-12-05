@@ -11,6 +11,9 @@ void register_lexer_tests(TestRegistry *r);
 void register_cpp_macro_tests(TestRegistry *r);
 void register_cpp_expr_tests(TestRegistry *r);
 void register_cpp_directive_tests(TestRegistry *r);
+void register_types_tests(TestRegistry *r);
+void register_parser_tests(TestRegistry *r);
+void register_sema_tests(TestRegistry *r);
 
 static void register_all(TestRegistry *r)
 {
@@ -25,6 +28,9 @@ static void register_all(TestRegistry *r)
     register_cpp_macro_tests(r);
     register_cpp_expr_tests(r);
     register_cpp_directive_tests(r);
+    register_types_tests(r);
+    register_parser_tests(r);
+    register_sema_tests(r);
 }
 
 int main(int argc, char **argv)

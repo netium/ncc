@@ -1,0 +1,255 @@
+TranslationUnit
+  RecordDecl struct Empty_Check size=4 align=4
+    Field a type=int offset=0
+  RecordDecl struct Layout size=24 align=8
+    Field c type=char offset=0
+    Field i type=int offset=4
+    Field d type=double offset=8
+    Field tail type=char offset=16
+  RecordDecl struct Nested size=32 align=8
+    Field inner type=struct Layout offset=0
+    Field after type=int offset=24
+  RecordDecl union Overlap size=32 align=8
+    Field l type=struct Layout offset=0
+    Field bytes type=char [32] offset=0
+  EnumDecl Flags
+    Enumerator F_A = 1
+    Enumerator F_B = 2
+    Enumerator F_C = 4
+    Enumerator F_ALL = 7
+  RecordDecl struct Bitfields size=24 align=8
+    Field flag type=_Bool offset=0 bits=0+1
+    Field small type=char offset=0 bits=1+4
+    Field medium type=short offset=0 bits=5+9
+    Field large type=int offset=4 bits=0+20
+    Field huge type=long long offset=8 bits=0+40
+    Field <anonymous> type=unsigned int offset=16 bits=0+0
+    Field after type=int offset=16 bits=0+3
+  RecordDecl struct Flex size=8 align=8
+    Field count type=int offset=0
+    Field values type=double [] offset=8 flexible
+  EnumDecl Color
+    Enumerator RED = 0
+    Enumerator GREEN = 1
+    Enumerator BLUE = 2
+  EnumConst F_A type=enum Flags sc=none
+    InitExpr
+      IntLit 1 type=int const=1
+  EnumConst F_B type=enum Flags sc=none
+    InitExpr
+      IntLit 2 type=int const=2
+  EnumConst F_C type=enum Flags sc=none
+    InitExpr
+      IntLit 4 type=int const=4
+  EnumConst F_ALL type=enum Flags sc=none
+    InitExpr
+      Binary | type=int
+        Binary | type=int
+          Ident F_A type=int const=1
+          Ident F_B type=int const=2
+        Ident F_C type=int const=4
+  TypedefDecl Flex type=struct Flex sc=typedef
+  FuncDecl sizeof_layout type=int (void) sc=none external
+    CompoundStmt
+      ReturnStmt
+        Cast type=int
+          TargetType int
+          Sizeof type=unsigned long const=24
+            OperandType struct Layout
+  FuncDecl offsets type=int (void) sc=none external
+    CompoundStmt
+      ReturnStmt
+        Cast type=int
+          TargetType int
+          Paren type=long
+            Binary - type=long
+              Cast type=char *
+                TargetType char *
+                AddrOf type=int *
+                  Member i arrow type=int lvalue
+                    Paren type=struct Layout *
+                      Cast type=struct Layout *
+                        TargetType struct Layout *
+                        IntLit 0 type=int const=0
+              Cast type=char *
+                TargetType char *
+                IntLit 0 type=int const=0
+  FuncDecl flex_use type=int (struct Flex *) sc=none external
+    ParamDecl f type=struct Flex * sc=none
+    CompoundStmt
+      ReturnStmt
+        Binary + type=int
+          Member count arrow type=int lvalue
+            Ident f type=struct Flex * lvalue
+          Cast type=int
+            TargetType int
+            Deref type=double lvalue
+              Binary + type=double *
+                Implicit array-decay type=double *
+                  Member values arrow type=double [] lvalue
+                    Ident f type=struct Flex * lvalue
+                IntLit 0 type=int const=0
+  FuncDecl vla type=int (int, int) sc=none external
+    ParamDecl n type=int sc=none
+    ParamDecl m type=int sc=none
+    CompoundStmt
+      DeclStmt
+        VarDecl a type=int [*] sc=none
+      DeclStmt
+        VarDecl b type=int [*][*] sc=none
+      DeclStmt
+        VarDecl sa type=unsigned long sc=none
+          InitExpr
+            Sizeof type=unsigned long
+              OperandType int [*]
+              Ident a type=int [*] lvalue
+      DeclStmt
+        VarDecl sb type=unsigned long sc=none
+          InitExpr
+            Sizeof type=unsigned long
+              OperandType int [*][*]
+              Ident b type=int [*][*] lvalue
+      DeclStmt
+        VarDecl se type=unsigned long sc=none
+          InitExpr
+            Sizeof type=unsigned long const=4
+              OperandType int
+              Deref type=int lvalue
+                Binary + type=int *
+                  Implicit array-decay type=int *
+                    Ident a type=int [*] lvalue
+                  IntLit 0 type=int const=0
+      ExprStmt
+        Assign = type=int
+          Deref type=int lvalue
+            Binary + type=int *
+              Implicit array-decay type=int *
+                Ident a type=int [*] lvalue
+              IntLit 0 type=int const=0
+          IntLit 1 type=int const=1
+      ExprStmt
+        Assign = type=int
+          Deref type=int lvalue
+            Binary + type=int *
+              Implicit array-decay type=int *
+                Deref type=int [*] lvalue
+                  Binary + type=int (*)[*]
+                    Implicit array-decay type=int (*)[*]
+                      Ident b type=int [*][*] lvalue
+                    IntLit 0 type=int const=0
+              IntLit 0 type=int const=0
+          IntLit 2 type=int const=2
+      ReturnStmt
+        Binary + type=int
+          Binary + type=int
+            Cast type=int
+              TargetType int
+              Paren type=unsigned long
+                Binary + type=unsigned long
+                  Binary + type=unsigned long
+                    Ident sa type=unsigned long lvalue
+                    Ident sb type=unsigned long lvalue
+                  Ident se type=unsigned long lvalue
+            Deref type=int lvalue
+              Binary + type=int *
+                Implicit array-decay type=int *
+                  Ident a type=int [*] lvalue
+                IntLit 0 type=int const=0
+          Deref type=int lvalue
+            Binary + type=int *
+              Implicit array-decay type=int *
+                Deref type=int [*] lvalue
+                  Binary + type=int (*)[*]
+                    Implicit array-decay type=int (*)[*]
+                      Ident b type=int [*][*] lvalue
+                    IntLit 0 type=int const=0
+              IntLit 0 type=int const=0
+  FuncDecl vla_param type=int (int, int *) sc=none external
+    ParamDecl n type=int sc=none
+    ParamDecl a type=int * sc=none
+    CompoundStmt
+      ReturnStmt
+        Binary + type=int
+          Deref type=int lvalue
+            Binary + type=int *
+              Ident a type=int * lvalue
+              IntLit 0 type=int const=0
+          Cast type=int
+            TargetType int
+            Sizeof type=unsigned long const=8
+              OperandType int *
+              Ident a type=int * lvalue
+  FuncDecl vla_loop type=int (int) sc=none external
+    ParamDecl n type=int sc=none
+    CompoundStmt
+      DeclStmt
+        VarDecl total type=int sc=none
+          InitExpr
+            IntLit 0 type=int const=0
+      ForStmt
+        DeclStmt
+          VarDecl i type=int sc=none
+            InitExpr
+              IntLit 0 type=int const=0
+        Binary < type=int
+          Ident i type=int lvalue
+          Ident n type=int lvalue
+        Postfix ++ type=int
+          Ident i type=int lvalue
+        CompoundStmt
+          DeclStmt
+            VarDecl tmp type=int [*] sc=none
+          ExprStmt
+            Assign = type=int
+              Deref type=int lvalue
+                Binary + type=int *
+                  Implicit array-decay type=int *
+                    Ident tmp type=int [*] lvalue
+                  IntLit 0 type=int const=0
+              Ident i type=int lvalue
+          ExprStmt
+            Assign += type=int
+              Ident total type=int lvalue
+              Deref type=int lvalue
+                Binary + type=int *
+                  Implicit array-decay type=int *
+                    Ident tmp type=int [*] lvalue
+                  IntLit 0 type=int const=0
+      ReturnStmt
+        Ident total type=int lvalue
+  FuncDecl vla_pointer type=int (int) sc=none external
+    ParamDecl n type=int sc=none
+    CompoundStmt
+      DeclStmt
+        VarDecl a type=int [*] sc=none
+      DeclStmt
+        VarDecl p type=int (*)[*] sc=none
+          InitExpr
+            AddrOf type=int (*)[*]
+              Ident a type=int [*] lvalue
+      ReturnStmt
+        Deref type=int lvalue
+          Binary + type=int *
+            Implicit array-decay type=int *
+              Paren type=int [*] lvalue
+                Deref type=int [*] lvalue
+                  Ident p type=int (*)[*] lvalue
+            IntLit 0 type=int const=0
+  EnumConst RED type=enum Color sc=none
+  EnumConst GREEN type=enum Color sc=none
+  EnumConst BLUE type=enum Color sc=none
+  FuncDecl enum_use type=int (enum Color) sc=none external
+    ParamDecl c type=enum Color sc=none
+    CompoundStmt
+      SwitchStmt
+        Ident c type=enum Color lvalue
+        CompoundStmt
+          CaseStmt 0
+            ReturnStmt
+              IntLit 0 type=int const=0
+          CaseStmt 1
+            ReturnStmt
+              IntLit 1 type=int const=1
+          DefaultStmt
+            ReturnStmt
+              IntLit 2 type=int const=2

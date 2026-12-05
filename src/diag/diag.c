@@ -162,6 +162,15 @@ static void diag_add(Diag *d, DiagKind kind, DiagGroup group, SrcLoc loc,
         diag_print_entry(d, d->out, e);
 }
 
+void diag_vreport(Diag *d, DiagId id, SrcLoc loc, va_list ap)
+{
+    const DiagInfo *info = &diag_table[id];
+    if (!diag_enabled(d, info->kind, info->group))
+        return;
+    char *msg = diag_vformat(d->arena, info->fmt, ap);
+    diag_add(d, info->kind, info->group, loc, SRC_LOC_NONE, msg);
+}
+
 void diag_report_range(Diag *d, DiagId id, SrcLoc loc, SrcLoc end, ...)
 {
     const DiagInfo *info = &diag_table[id];

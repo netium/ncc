@@ -182,17 +182,26 @@ char *test_tmpdir(Arena *arena)
     rm_rf(dir);
     if (mkdir(dir, 0755) != 0)
         return NULL;
-    if (g_ntmpdirs < MAX_TMPDIRS)
-        g_tmpdirs[g_ntmpdirs++] = dir;
+    if (g_ntmpdirs < MAX_TMPDIRS) {
+        /* The path outlives the caller's arena, so keep a private copy. */
+        size_t n = strlen(dir) + 1;
+        char *copy = (char *)malloc(n);
+        if (copy) {
+            memcpy(copy, dir, n);
+            g_tmpdirs[g_ntmpdirs++] = copy;
+        }
+    }
     return dir;
 }
 
 void test_cleanup_tmpdirs(void)
 {
-    if (getenv("NCC_TEST_KEEP"))
-        return;
-    for (int i = 0; i < g_ntmpdirs; i++)
-        rm_rf(g_tmpdirs[i]);
+    bool keep = getenv("NCC_TEST_KEEP") != NULL;
+    for (int i = 0; i < g_ntmpdirs; i++) {
+        if (!keep)
+            rm_rf(g_tmpdirs[i]);
+        free(g_tmpdirs[i]);
+    }
     g_ntmpdirs = 0;
 }
 

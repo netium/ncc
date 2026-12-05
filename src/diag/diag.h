@@ -53,6 +53,7 @@ DiagGroup diag_group_of(DiagId id);
 const char *diag_id_name(DiagId id);
 
 void diag_report(Diag *d, DiagId id, SrcLoc loc, ...);
+void diag_vreport(Diag *d, DiagId id, SrcLoc loc, va_list ap);
 void diag_report_range(Diag *d, DiagId id, SrcLoc loc, SrcLoc end, ...);
 void diag_note(Diag *d, SrcLoc loc, const char *fmt, ...);
 

@@ -6,9 +6,13 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "ast/ast_print.h"
 #include "cpp/cpp.h"
 #include "ctx.h"
 #include "lex/lexer.h"
+#include "parse/parser.h"
+#include "parse/scope.h"
+#include "sema/sema.h"
 #include "util/arena.h"
 #include "util/vec.h"
 
@@ -146,6 +150,66 @@ static inline char *pp_text(CompilerContext *ctx, const char *text,
                             const char *const *defines)
 {
     return pp_text_setup(ctx, text, defines, NULL);
+}
+
+/* ---- full front end: preprocess, convert, parse, check ---- */
+
+typedef struct FrontEnd {
+    CompilerContext *ctx;
+    TranslationUnit *tu;
+    Sema            *sema;
+} FrontEnd;
+
+static inline FrontEnd *front_end_new(void)
+{
+    FrontEnd *fe = (FrontEnd *)calloc(1, sizeof *fe);
+    fe->ctx = ctx_create(NULL);
+    return fe;
+}
+
+static inline void front_end_free(FrontEnd *fe)
+{
+    ctx_destroy(fe->ctx);
+    free(fe);
+}
+
+/* Returns true when the source has no errors. */
+static inline bool front_end_run(FrontEnd *fe, const char *text)
+{
+    CompilerContext *ctx = fe->ctx;
+    /* Each run starts with a clean diagnostic state. */
+    ctx->diag.n_errors = 0;
+    ctx->diag.n_warnings = 0;
+    ctx->diag.fatal = false;
+    ctx->diag.entries.len = 0;
+    size_t n = 0;
+    Token *pp = pp_tokens(ctx, text, &n, NULL);
+    size_t nt = 0;
+    Token *toks = lex_convert(ctx->arena, &ctx->diag, pp, n, &nt);
+    Parser *p = parser_create(ctx, toks, nt);
+    fe->tu = parse_translation_unit(p);
+    fe->sema = sema_create(ctx, fe->tu);
+    return sema_check(fe->sema);
+}
+
+static inline char *front_end_dump(FrontEnd *fe)
+{
+    StrBuf sb;
+    sb_init(&sb, fe->ctx->arena);
+    ast_print(&sb, fe->tu, fe->ctx->arena);
+    return sb_take(&sb);
+}
+
+/* Looks up a file-scope declaration by name. */
+static inline Decl *front_end_decl(FrontEnd *fe, const char *name)
+{
+    Scope *fs = fe->tu->file_scope;
+    for (size_t i = 0; i < vec_len(&fs->decls); i++) {
+        Decl *d = vec_get(&fs->decls, Decl *, i);
+        if (d->name && strcmp(d->name, name) == 0)
+            return d;
+    }
+    return NULL;
 }
 
 #endif /* NCC_TESTLIB_TESTUTIL_H */
