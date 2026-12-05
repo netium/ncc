@@ -1,0 +1,243 @@
+TranslationUnit
+  VarDecl g type=int sc=none tentative external
+  FuncDecl control type=int (int) sc=none external
+    ParamDecl n type=int sc=none
+    CompoundStmt
+      DeclStmt
+        VarDecl total type=int sc=none
+          InitExpr
+            IntLit 0 type=int const=0
+      IfStmt
+        Binary > type=int
+          Ident n type=int lvalue
+          IntLit 0 type=int const=0
+        ExprStmt
+          Assign = type=int
+            Ident total type=int lvalue
+            IntLit 1 type=int const=1
+        IfStmt
+          Binary < type=int
+            Ident n type=int lvalue
+            IntLit 0 type=int const=0
+          ExprStmt
+            Assign = type=int
+              Ident total type=int lvalue
+              Unary - type=int
+                IntLit 1 type=int const=1
+          ExprStmt
+            Assign = type=int
+              Ident total type=int lvalue
+              IntLit 0 type=int const=0
+      WhileStmt
+        Binary > type=int
+          Ident n type=int lvalue
+          IntLit 0 type=int const=0
+        CompoundStmt
+          ExprStmt
+            Postfix -- type=int
+              Ident n type=int lvalue
+          ExprStmt
+            Assign += type=int
+              Ident total type=int lvalue
+              Ident n type=int lvalue
+      DoStmt
+        CompoundStmt
+          ExprStmt
+            Postfix ++ type=int
+              Ident total type=int lvalue
+        Binary < type=int
+          Ident total type=int lvalue
+          IntLit 10 type=int const=10
+      ForStmt
+        DeclStmt
+          VarDecl i type=int sc=none
+            InitExpr
+              IntLit 0 type=int const=0
+        Binary < type=int
+          Ident i type=int lvalue
+          IntLit 5 type=int const=5
+        Postfix ++ type=int
+          Ident i type=int lvalue
+        CompoundStmt
+          IfStmt
+            Binary == type=int
+              Ident i type=int lvalue
+              IntLit 3 type=int const=3
+            ContinueStmt
+          ExprStmt
+            Assign += type=int
+              Ident total type=int lvalue
+              Ident i type=int lvalue
+      ForStmt
+        CompoundStmt
+          IfStmt
+            Binary > type=int
+              Ident total type=int lvalue
+              IntLit 100 type=int const=100
+            BreakStmt
+          ExprStmt
+            Assign += type=int
+              Ident total type=int lvalue
+              IntLit 2 type=int const=2
+      ReturnStmt
+        Ident total type=int lvalue
+  FuncDecl switches type=int (int) sc=none external
+    ParamDecl n type=int sc=none
+    CompoundStmt
+      DeclStmt
+        VarDecl r type=int sc=none
+          InitExpr
+            IntLit 0 type=int const=0
+      SwitchStmt
+        Ident n type=int lvalue
+        CompoundStmt
+          CaseStmt 0
+            ExprStmt
+              Assign = type=int
+                Ident r type=int lvalue
+                IntLit 1 type=int const=1
+          BreakStmt
+          CaseStmt 1
+            CaseStmt 2
+              ExprStmt
+                Assign = type=int
+                  Ident r type=int lvalue
+                  IntLit 2 type=int const=2
+          BreakStmt
+          CaseStmt 10
+            ExprStmt
+              Assign = type=int
+                Ident r type=int lvalue
+                IntLit 3 type=int const=3
+          DefaultStmt
+            ExprStmt
+              Assign += type=int
+                Ident r type=int lvalue
+                IntLit 4 type=int const=4
+          BreakStmt
+      SwitchStmt
+        Ident n type=int lvalue
+        CompoundStmt
+          DefaultStmt
+            ExprStmt
+              Postfix ++ type=int
+                Ident r type=int lvalue
+          BreakStmt
+          CaseStmt 100
+            ExprStmt
+              Assign += type=int
+                Ident r type=int lvalue
+                IntLit 2 type=int const=2
+          BreakStmt
+      ReturnStmt
+        Ident r type=int lvalue
+  FuncDecl labels type=int (int) sc=none external
+    ParamDecl n type=int sc=none
+    CompoundStmt
+      DeclStmt
+        VarDecl r type=int sc=none
+          InitExpr
+            IntLit 0 type=int const=0
+      IfStmt
+        Binary > type=int
+          Ident n type=int lvalue
+          IntLit 0 type=int const=0
+        Goto positive
+      ExprStmt
+        Assign = type=int
+          Ident r type=int lvalue
+          Unary - type=int
+            IntLit 1 type=int const=1
+      Goto done
+      Label positive
+        ExprStmt
+          Assign = type=int
+            Ident r type=int lvalue
+            IntLit 1 type=int const=1
+      Label done
+        ReturnStmt
+          Ident r type=int lvalue
+  FuncDecl blocks type=void (void) sc=none external
+    CompoundStmt
+      DeclStmt
+        VarDecl x type=int sc=none
+          InitExpr
+            IntLit 1 type=int const=1
+      CompoundStmt
+        DeclStmt
+          VarDecl x type=int sc=none
+            InitExpr
+              IntLit 2 type=int const=2
+        CompoundStmt
+          DeclStmt
+            VarDecl x type=int sc=none
+              InitExpr
+                IntLit 3 type=int const=3
+          ExprStmt
+            Assign += type=int
+              Ident g type=int lvalue
+              Ident x type=int lvalue
+        ExprStmt
+          Assign += type=int
+            Ident g type=int lvalue
+            Ident x type=int lvalue
+      ExprStmt
+        Assign += type=int
+          Ident g type=int lvalue
+          Ident x type=int lvalue
+      NullStmt
+  FuncDecl mixed type=int (void) sc=none external
+    CompoundStmt
+      DeclStmt
+        VarDecl a type=int sc=none
+          InitExpr
+            IntLit 1 type=int const=1
+      ExprStmt
+        Postfix ++ type=int
+          Ident a type=int lvalue
+      DeclStmt
+        VarDecl b type=int sc=none
+          InitExpr
+            Binary + type=int
+              Ident a type=int lvalue
+              IntLit 1 type=int const=1
+      ForStmt
+        DeclStmt
+          VarDecl i type=int sc=none
+            InitExpr
+              IntLit 0 type=int const=0
+        Binary < type=int
+          Ident i type=int lvalue
+          IntLit 3 type=int const=3
+        Postfix ++ type=int
+          Ident i type=int lvalue
+        CompoundStmt
+          DeclStmt
+            VarDecl c type=int sc=none
+              InitExpr
+                Ident i type=int lvalue
+          ExprStmt
+            Assign += type=int
+              Ident b type=int lvalue
+              Ident c type=int lvalue
+      ReturnStmt
+        Ident b type=int lvalue
+  FuncDecl returns type=int (int) sc=none external
+    ParamDecl n type=int sc=none
+    CompoundStmt
+      IfStmt
+        Ident n type=int lvalue
+        ReturnStmt
+          IntLit 1 type=int const=1
+      ReturnStmt
+        IntLit 0 type=int const=0
+  FuncDecl void_returns type=void (int) sc=none external
+    ParamDecl n type=int sc=none
+    CompoundStmt
+      IfStmt
+        Ident n type=int lvalue
+        ReturnStmt
+      ExprStmt
+        Assign = type=int
+          Ident g type=int lvalue
+          Ident n type=int lvalue

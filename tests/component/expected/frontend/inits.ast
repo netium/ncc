@@ -1,0 +1,331 @@
+TranslationUnit
+  RecordDecl struct Point size=8 align=4
+    Field x type=int offset=0
+    Field y type=int offset=4
+  RecordDecl struct Line size=16 align=4
+    Field from type=struct Point offset=0
+    Field to type=struct Point offset=8
+  RecordDecl union U size=4 align=4
+    Field i type=int offset=0
+    Field c type=char [4] offset=0
+  RecordDecl struct Bits size=4 align=4
+    Field a type=unsigned int offset=0 bits=0+3
+    Field b type=unsigned int offset=0 bits=3+5
+  FuncDecl g_uses type=void (int) sc=none external
+  VarDecl scalar type=int sc=none external
+    InitExpr
+      IntLit 42 type=int const=42
+  VarDecl folded type=int sc=none external
+    InitExpr
+      Binary + type=int
+        IntLit 1 type=int const=1
+        Binary * type=int
+          IntLit 2 type=int const=2
+          IntLit 3 type=int const=3
+  VarDecl dbl type=double sc=none external
+    InitExpr
+      FloatLit 1.5 type=double const=1.5
+  VarDecl ch type=char sc=none external
+    InitExpr
+      CharLit 120 type=int const=120
+  VarDecl str type=const char * sc=none external
+    InitString len=6
+  VarDecl array type=char [4] sc=none external
+    InitString len=4
+  VarDecl sized type=char [8] sc=none external
+    InitString len=3
+  VarDecl ints type=int [5] sc=none external
+    InitList
+      Item
+        InitExpr
+          IntLit 1 type=int const=1
+      Item
+        InitExpr
+          IntLit 2 type=int const=2
+      Item
+        InitExpr
+          IntLit 3 type=int const=3
+  VarDecl sparse type=int [8] sc=none external
+    InitList
+      Item [7]
+        InitExpr
+          IntLit 1 type=int const=1
+      Item [2]
+        InitExpr
+          IntLit 2 type=int const=2
+      Item [0]
+        InitExpr
+          IntLit 3 type=int const=3
+  VarDecl nested type=int [2][3] sc=none external
+    InitList
+      Item
+        InitList
+          Item
+            InitExpr
+              IntLit 1 type=int const=1
+          Item
+            InitExpr
+              IntLit 2 type=int const=2
+          Item
+            InitExpr
+              IntLit 3 type=int const=3
+      Item
+        InitList
+          Item
+            InitExpr
+              IntLit 4 type=int const=4
+          Item
+            InitExpr
+              IntLit 5 type=int const=5
+          Item
+            InitExpr
+              IntLit 6 type=int const=6
+  VarDecl elided type=int [2][3] sc=none external
+    InitList
+      Item
+        InitExpr
+          IntLit 1 type=int const=1
+      Item
+        InitExpr
+          IntLit 2 type=int const=2
+      Item
+        InitExpr
+          IntLit 3 type=int const=3
+      Item
+        InitExpr
+          IntLit 4 type=int const=4
+      Item
+        InitExpr
+          IntLit 5 type=int const=5
+      Item
+        InitExpr
+          IntLit 6 type=int const=6
+  VarDecl trailing type=int [3] sc=none external
+    InitList
+      Item
+        InitExpr
+          IntLit 1 type=int const=1
+      Item
+        InitExpr
+          IntLit 2 type=int const=2
+      Item
+        InitExpr
+          IntLit 3 type=int const=3
+  VarDecl p1 type=struct Point sc=none external
+    InitList
+      Item
+        InitExpr
+          IntLit 1 type=int const=1
+      Item
+        InitExpr
+          IntLit 2 type=int const=2
+  VarDecl p2 type=struct Point sc=none external
+    InitList
+      Item .y
+        InitExpr
+          IntLit 2 type=int const=2
+      Item .x
+        InitExpr
+          IntLit 1 type=int const=1
+  VarDecl p3 type=struct Point sc=none external
+    InitList
+      Item
+        InitExpr
+          IntLit 1 type=int const=1
+  VarDecl p4 type=struct Point sc=none tentative external
+  VarDecl l1 type=struct Line sc=none external
+    InitList
+      Item
+        InitList
+          Item
+            InitExpr
+              IntLit 1 type=int const=1
+          Item
+            InitExpr
+              IntLit 2 type=int const=2
+      Item
+        InitList
+          Item
+            InitExpr
+              IntLit 3 type=int const=3
+          Item
+            InitExpr
+              IntLit 4 type=int const=4
+  VarDecl l2 type=struct Line sc=none external
+    InitList
+      Item
+        InitExpr
+          IntLit 1 type=int const=1
+      Item
+        InitExpr
+          IntLit 2 type=int const=2
+      Item
+        InitExpr
+          IntLit 3 type=int const=3
+      Item
+        InitExpr
+          IntLit 4 type=int const=4
+  VarDecl l3 type=struct Line sc=none external
+    InitList
+      Item .to
+        InitList
+          Item .y
+            InitExpr
+              IntLit 9 type=int const=9
+  VarDecl u1 type=union U sc=none external
+    InitList
+      Item
+        InitExpr
+          IntLit 1 type=int const=1
+  VarDecl u2 type=union U sc=none external
+    InitList
+      Item .c
+        InitList
+          Item
+            InitExpr
+              IntLit 1 type=int const=1
+          Item
+            InitExpr
+              IntLit 2 type=int const=2
+  VarDecl bits type=struct Bits sc=none external
+    InitList
+      Item
+        InitExpr
+          IntLit 1 type=int const=1
+      Item
+        InitExpr
+          IntLit 2 type=int const=2
+  VarDecl addr type=int * sc=none external
+    InitExpr
+      AddrOf type=int *
+        Ident scalar type=int lvalue
+  VarDecl elem type=int * sc=none external
+    InitExpr
+      Binary + type=int *
+        Implicit array-decay type=int *
+          Ident ints type=int [5] lvalue
+        IntLit 2 type=int const=2
+  VarDecl field type=char * sc=none external
+    InitExpr
+      Binary + type=char *
+        Implicit array-decay type=char *
+          Ident array type=char [4] lvalue
+        IntLit 1 type=int const=1
+  VarDecl null_ptr type=int * sc=none external
+    InitExpr
+      IntLit 0 type=int const=0
+  VarDecl fn_ptr type=int (*)(void) sc=none tentative external
+  VarDecl pp type=struct Point * sc=none external
+    InitExpr
+      AddrOf type=struct Point *
+        Ident p1 type=struct Point lvalue
+  VarDecl offset type=long sc=none external
+    InitExpr
+      Cast type=long
+        TargetType long
+        AddrOf type=int *
+          Member y arrow type=int lvalue
+            Paren type=struct Point *
+              Cast type=struct Point *
+                TargetType struct Point *
+                IntLit 0 type=int const=0
+  FuncDecl locals type=void (void) sc=none external
+    CompoundStmt
+      DeclStmt
+        VarDecl a type=int sc=none
+          InitExpr
+            IntLit 1 type=int const=1
+      DeclStmt
+        VarDecl b type=int [3] sc=none
+          InitList
+            Item
+              InitExpr
+                IntLit 1 type=int const=1
+            Item
+              InitExpr
+                IntLit 2 type=int const=2
+            Item
+              InitExpr
+                IntLit 3 type=int const=3
+      DeclStmt
+        VarDecl p type=struct Point sc=none
+          InitList
+            Item
+              InitExpr
+                IntLit 1 type=int const=1
+            Item
+              InitExpr
+                IntLit 2 type=int const=2
+      DeclStmt
+        VarDecl q type=struct Point sc=none
+          InitList
+            Item .y
+              InitExpr
+                IntLit 1 type=int const=1
+      DeclStmt
+        VarDecl s type=char [4] sc=none
+          InitString len=4
+      DeclStmt
+        VarDecl c type=int [2][2] sc=none
+          InitList
+            Item
+              InitList
+                Item
+                  InitExpr
+                    IntLit 1 type=int const=1
+                Item
+                  InitExpr
+                    IntLit 2 type=int const=2
+            Item
+              InitList
+                Item
+                  InitExpr
+                    IntLit 3 type=int const=3
+                Item
+                  InitExpr
+                    IntLit 4 type=int const=4
+      DeclStmt
+        VarDecl u type=union U sc=none
+          InitList
+            Item
+              InitExpr
+                IntLit 5 type=int const=5
+      ExprStmt
+        Assign += type=int
+          Ident a type=int lvalue
+          Binary + type=int
+            Binary + type=int
+              Binary + type=int
+                Binary + type=int
+                  Binary + type=int
+                    Deref type=int lvalue
+                      Binary + type=int *
+                        Implicit array-decay type=int *
+                          Ident b type=int [3] lvalue
+                        IntLit 0 type=int const=0
+                    Member x type=int lvalue
+                      Ident p type=struct Point lvalue
+                  Member y type=int lvalue
+                    Ident q type=struct Point lvalue
+                Implicit int-promote type=int
+                  Deref type=char lvalue
+                    Binary + type=char *
+                      Implicit array-decay type=char *
+                        Ident s type=char [4] lvalue
+                      IntLit 0 type=int const=0
+              Deref type=int lvalue
+                Binary + type=int *
+                  Implicit array-decay type=int *
+                    Deref type=int [2] lvalue
+                      Binary + type=int (*)[2]
+                        Implicit array-decay type=int (*)[2]
+                          Ident c type=int [2][2] lvalue
+                        IntLit 1 type=int const=1
+                  IntLit 1 type=int const=1
+            Member i type=int lvalue
+              Ident u type=union U lvalue
+      ExprStmt
+        Call type=void
+          Implicit func-decay type=void (*)(int)
+            Ident g_uses type=void (int)
+          Ident a type=int lvalue

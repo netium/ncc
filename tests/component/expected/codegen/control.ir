@@ -1,0 +1,457 @@
+module {
+  func @dense_switch(slot0) -> i32 {
+    ; slot0 x size 4 align 4 param
+  bb0:
+    %0 = load i32 [slot0]
+    jmp bb1
+  bb1:
+    switch void %0, default bb11, [2 -> bb3, 1 -> bb4, 0 -> bb5, 5 -> bb6, 4 -> bb7, 3 -> bb8, 7 -> bb9, 6 -> bb10]
+  bb2:
+    ret 0
+  bb3:
+    ret 1
+  bb4:
+    jmp bb3
+  bb5:
+    jmp bb4
+  bb6:
+    ret 2
+  bb7:
+    jmp bb6
+  bb8:
+    jmp bb7
+  bb9:
+    ret 3
+  bb10:
+    jmp bb9
+  bb11:
+    ret 0
+  bb12:
+    jmp bb8
+  bb13:
+    jmp bb10
+  bb14:
+    jmp bb11
+  bb15:
+    jmp bb2
+  }
+  func @sparse_switch(slot0) -> i32 {
+    ; slot0 x size 4 align 4 param
+  bb0:
+    %0 = load i32 [slot0]
+    jmp bb1
+  bb1:
+    switch void %0, default bb6, [1 -> bb3, 1000 -> bb4, 18446744073709551611 -> bb5]
+  bb2:
+    ret 0
+  bb3:
+    ret 10
+  bb4:
+    ret 20
+  bb5:
+    ret 30
+  bb6:
+    ret 40
+  bb7:
+    jmp bb4
+  bb8:
+    jmp bb5
+  bb9:
+    jmp bb6
+  bb10:
+    jmp bb2
+  }
+  func @fallthrough(slot0) -> i32 {
+    ; slot0 x size 4 align 4 param
+    ; slot1 total size 4 align 4
+  bb0:
+    store i32 [slot1], 0
+    %0 = load i32 [slot0]
+    jmp bb1
+  bb1:
+    switch void %0, default bb2, [1 -> bb3, 2 -> bb4, 3 -> bb5]
+  bb2:
+    %7 = load i32 [slot1]
+    ret %7
+  bb3:
+    %1 = load i32 [slot1]
+    %2 = add i32 %1, 1
+    store i32 [slot1], %2
+    jmp bb4
+  bb4:
+    %3 = load i32 [slot1]
+    %4 = add i32 %3, 2
+    store i32 [slot1], %4
+    jmp bb2
+  bb5:
+    %5 = load i32 [slot1]
+    %6 = add i32 %5, 4
+    store i32 [slot1], %6
+    jmp bb2
+  bb6:
+    jmp bb5
+  bb7:
+    jmp bb2
+  bb8:
+    ret 0
+  }
+  func @loops(slot0) -> i32 {
+    ; slot0 n size 4 align 4 param
+    ; slot1 total size 4 align 4
+    ; slot2 i size 4 align 4
+    ; slot3 j size 4 align 4
+    ; slot4 k size 4 align 4
+  bb0:
+    store i32 [slot1], 0
+    store i32 [slot2], 0
+    jmp bb1
+  bb1:
+    %0 = load i32 [slot2]
+    %1 = load i32 [slot0]
+    %2 = cmp i32 slt %0, %1
+    br void %2, bb2, bb4
+  bb2:
+    %3 = load i32 [slot2]
+    %4 = cmp i32 eq %3, 2
+    br void %4, bb5, bb6
+  bb3:
+    %12 = load i32 [slot2]
+    %13 = mov i32 1
+    %14 = add i32 %12, %13
+    store i32 [slot2], %14
+    jmp bb1
+  bb4:
+    store i32 [slot3], 0
+    jmp bb13
+  bb5:
+    jmp bb3
+  bb6:
+    jmp bb7
+  bb7:
+    %5 = load i32 [slot2]
+    %6 = load i32 [slot0]
+    %7 = sub i32 %6, 1
+    %8 = cmp i32 eq %5, %7
+    br void %8, bb9, bb10
+  bb8:
+    jmp bb7
+  bb9:
+    jmp bb4
+  bb10:
+    jmp bb11
+  bb11:
+    %9 = load i32 [slot1]
+    %10 = load i32 [slot2]
+    %11 = add i32 %9, %10
+    store i32 [slot1], %11
+    jmp bb3
+  bb12:
+    jmp bb11
+  bb13:
+    %15 = load i32 [slot3]
+    %16 = cmp i32 slt %15, 3
+    br void %16, bb14, bb15
+  bb14:
+    %17 = load i32 [slot1]
+    %18 = add i32 %17, 10
+    store i32 [slot1], %18
+    %19 = load i32 [slot3]
+    %20 = mov i32 1
+    %21 = add i32 %19, %20
+    store i32 [slot3], %21
+    jmp bb13
+  bb15:
+    store i32 [slot4], 0
+    jmp bb16
+  bb16:
+    %22 = load i32 [slot1]
+    %23 = add i32 %22, 100
+    store i32 [slot1], %23
+    %24 = load i32 [slot4]
+    %25 = mov i32 1
+    %26 = add i32 %24, %25
+    store i32 [slot4], %26
+    jmp bb17
+  bb17:
+    %27 = load i32 [slot4]
+    %28 = cmp i32 slt %27, 2
+    br void %28, bb16, bb18
+  bb18:
+    %29 = load i32 [slot1]
+    ret %29
+  bb19:
+    ret 0
+  }
+  func @gotos(slot0) -> i32 {
+    ; slot0 n size 4 align 4 param
+    ; slot1 total size 4 align 4
+    ; slot2 i size 4 align 4
+    ; slot3 j size 4 align 4
+  bb0:
+    store i32 [slot1], 0
+    store i32 [slot2], 0
+    jmp bb1
+  bb1:
+    %0 = load i32 [slot2]
+    %1 = load i32 [slot0]
+    %2 = cmp i32 slt %0, %1
+    br void %2, bb2, bb4
+  bb2:
+    store i32 [slot3], 0
+    jmp bb5
+  bb3:
+    %15 = load i32 [slot2]
+    %16 = mov i32 1
+    %17 = add i32 %15, %16
+    store i32 [slot2], %17
+    jmp bb1
+  bb4:
+    jmp bb12
+  bb5:
+    %3 = load i32 [slot3]
+    %4 = load i32 [slot0]
+    %5 = cmp i32 slt %3, %4
+    br void %5, bb6, bb8
+  bb6:
+    %6 = load i32 [slot2]
+    %7 = load i32 [slot3]
+    %8 = mul i32 %6, %7
+    %9 = cmp i32 eq %8, 6
+    br void %9, bb9, bb10
+  bb7:
+    %12 = load i32 [slot3]
+    %13 = mov i32 1
+    %14 = add i32 %12, %13
+    store i32 [slot3], %14
+    jmp bb5
+  bb8:
+    jmp bb3
+  bb9:
+    jmp bb12
+  bb10:
+    jmp bb11
+  bb11:
+    %10 = load i32 [slot1]
+    %11 = add i32 %10, 1
+    store i32 [slot1], %11
+    jmp bb7
+  bb12:
+    %18 = load i32 [slot1]
+    ret %18
+  bb13:
+    jmp bb11
+  bb14:
+    ret 0
+  }
+  func @shortcircuit(slot0) -> i32 {
+    ; slot0 a size 4 align 4 param
+    ; slot1 calls size 4 align 4
+  bb0:
+    store i32 [slot1], 0
+    %0 = load i32 [slot0]
+    %1 = cmp i32 sgt %0, 0
+    br void %1, bb4, bb2
+  bb1:
+    %6 = load i32 [slot1]
+    %7 = add i32 %6, 10
+    store i32 [slot1], %7
+    jmp bb3
+  bb2:
+    jmp bb3
+  bb3:
+    %8 = load i32 [slot0]
+    %9 = cmp i32 slt %8, 0
+    br void %9, bb5, bb8
+  bb4:
+    %2 = load i32 [slot1]
+    %3 = mov i32 1
+    %4 = add i32 %2, %3
+    store i32 [slot1], %4
+    %5 = cmp i32 sgt %4, 0
+    br void %5, bb1, bb2
+  bb5:
+    %14 = load i32 [slot1]
+    %15 = add i32 %14, 100
+    store i32 [slot1], %15
+    jmp bb7
+  bb6:
+    jmp bb7
+  bb7:
+    %16 = load i32 [slot1]
+    ret %16
+  bb8:
+    %10 = load i32 [slot1]
+    %11 = mov i32 1
+    %12 = add i32 %10, %11
+    store i32 [slot1], %12
+    %13 = cmp i32 sgt %12, 100
+    br void %13, bb5, bb6
+  bb9:
+    ret 0
+  }
+  func @main() -> i32 {
+    ; slot0 failures size 4 align 4
+    ; slot1 i size 4 align 4
+    ; slot2 expected size 4 align 4
+  bb0:
+    store i32 [slot0], 0
+    store i32 [slot1], 0
+    jmp bb1
+  bb1:
+    %0 = load i32 [slot1]
+    %1 = cmp i32 slt %0, 10
+    br void %1, bb2, bb4
+  bb2:
+    %2 = load i32 [slot1]
+    %3 = cmp i32 sle %2, 2
+    br void %3, bb5, bb6
+  bb3:
+    %18 = load i32 [slot1]
+    %19 = mov i32 1
+    %20 = add i32 %18, %19
+    store i32 [slot1], %20
+    jmp bb1
+  bb4:
+    %21 = call i32 @sparse_switch(1)
+    %22 = cmp i32 ne %21, 10
+    br void %22, bb17, bb22
+  bb5:
+    %4 = mov i32 1
+    jmp bb7
+  bb6:
+    %5 = load i32 [slot1]
+    %6 = cmp i32 sle %5, 5
+    br void %6, bb8, bb9
+  bb7:
+    store i32 [slot2], %4
+    %11 = load i32 [slot1]
+    %12 = call i32 @dense_switch(%11)
+    %13 = load i32 [slot2]
+    %14 = cmp i32 ne %12, %13
+    br void %14, bb14, bb15
+  bb8:
+    %7 = mov i32 2
+    jmp bb10
+  bb9:
+    %8 = load i32 [slot1]
+    %9 = cmp i32 sle %8, 7
+    br void %9, bb11, bb12
+  bb10:
+    %4 = mov i32 %7
+    jmp bb7
+  bb11:
+    %10 = mov i32 3
+    jmp bb13
+  bb12:
+    %10 = mov i32 0
+    jmp bb13
+  bb13:
+    %7 = mov i32 %10
+    jmp bb10
+  bb14:
+    %15 = load i32 [slot0]
+    %16 = mov i32 1
+    %17 = add i32 %15, %16
+    store i32 [slot0], %17
+    jmp bb16
+  bb15:
+    jmp bb16
+  bb16:
+    jmp bb3
+  bb17:
+    %30 = load i32 [slot0]
+    %31 = mov i32 1
+    %32 = add i32 %30, %31
+    store i32 [slot0], %32
+    jmp bb19
+  bb18:
+    jmp bb19
+  bb19:
+    %33 = call i32 @fallthrough(1)
+    %34 = cmp i32 ne %33, 3
+    br void %34, bb23, bb28
+  bb20:
+    %28 = call i32 @sparse_switch(7)
+    %29 = cmp i32 ne %28, 40
+    br void %29, bb17, bb18
+  bb21:
+    %25 = neg i32 5
+    %26 = call i32 @sparse_switch(%25)
+    %27 = cmp i32 ne %26, 30
+    br void %27, bb17, bb20
+  bb22:
+    %23 = call i32 @sparse_switch(1000)
+    %24 = cmp i32 ne %23, 20
+    br void %24, bb17, bb21
+  bb23:
+    %41 = load i32 [slot0]
+    %42 = mov i32 1
+    %43 = add i32 %41, %42
+    store i32 [slot0], %43
+    jmp bb25
+  bb24:
+    jmp bb25
+  bb25:
+    %44 = call i32 @loops(5)
+    %45 = add i32 0, 1
+    %46 = add i32 %45, 3
+    %47 = add i32 %46, 30
+    %48 = add i32 %47, 200
+    %49 = cmp i32 ne %44, %48
+    br void %49, bb29, bb30
+  bb26:
+    %39 = call i32 @fallthrough(9)
+    %40 = cmp i32 ne %39, 0
+    br void %40, bb23, bb24
+  bb27:
+    %37 = call i32 @fallthrough(3)
+    %38 = cmp i32 ne %37, 4
+    br void %38, bb23, bb26
+  bb28:
+    %35 = call i32 @fallthrough(2)
+    %36 = cmp i32 ne %35, 2
+    br void %36, bb23, bb27
+  bb29:
+    %50 = load i32 [slot0]
+    %51 = mov i32 1
+    %52 = add i32 %50, %51
+    store i32 [slot0], %52
+    jmp bb31
+  bb30:
+    jmp bb31
+  bb31:
+    %53 = call i32 @gotos(5)
+    %54 = cmp i32 ne %53, 13
+    br void %54, bb32, bb33
+  bb32:
+    %55 = load i32 [slot0]
+    %56 = mov i32 1
+    %57 = add i32 %55, %56
+    store i32 [slot0], %57
+    jmp bb34
+  bb33:
+    jmp bb34
+  bb34:
+    %58 = call i32 @shortcircuit(1)
+    %59 = cmp i32 ne %58, 12
+    br void %59, bb35, bb38
+  bb35:
+    %63 = load i32 [slot0]
+    %64 = mov i32 1
+    %65 = add i32 %63, %64
+    store i32 [slot0], %65
+    jmp bb37
+  bb36:
+    jmp bb37
+  bb37:
+    %66 = load i32 [slot0]
+    ret %66
+  bb38:
+    %60 = neg i32 1
+    %61 = call i32 @shortcircuit(%60)
+    %62 = cmp i32 ne %61, 100
+    br void %62, bb35, bb36
+  bb39:
+    ret 0
+  }
+}

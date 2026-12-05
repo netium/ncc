@@ -1,0 +1,181 @@
+tests/component/fixtures/cpp/macros.c:12:1 identifier 'f' macro
+tests/component/fixtures/cpp/macros.c:12:1 punctuator '(' macro
+tests/component/fixtures/cpp/macros.c:12:1 number '2' macro
+tests/component/fixtures/cpp/macros.c:12:1 punctuator '*' macro
+tests/component/fixtures/cpp/macros.c:12:1 punctuator '(' macro
+tests/component/fixtures/cpp/macros.c:12:1 identifier 'y' macro
+tests/component/fixtures/cpp/macros.c:12:1 punctuator '+' macro
+tests/component/fixtures/cpp/macros.c:12:1 number '1' macro
+tests/component/fixtures/cpp/macros.c:12:1 punctuator ')' macro
+tests/component/fixtures/cpp/macros.c:12:1 punctuator ')' macro
+tests/component/fixtures/cpp/macros.c:12:8 punctuator '+'
+tests/component/fixtures/cpp/macros.c:12:10 identifier 'f' macro
+tests/component/fixtures/cpp/macros.c:12:10 punctuator '(' macro
+tests/component/fixtures/cpp/macros.c:12:10 number '2' macro
+tests/component/fixtures/cpp/macros.c:12:10 punctuator '*' macro
+tests/component/fixtures/cpp/macros.c:12:10 punctuator '(' macro
+tests/component/fixtures/cpp/macros.c:12:10 identifier 'f' macro
+tests/component/fixtures/cpp/macros.c:12:10 punctuator '(' macro
+tests/component/fixtures/cpp/macros.c:12:10 number '2' macro
+tests/component/fixtures/cpp/macros.c:12:10 punctuator '*' macro
+tests/component/fixtures/cpp/macros.c:12:10 punctuator '(' macro
+tests/component/fixtures/cpp/macros.c:12:10 identifier 'z' macro
+tests/component/fixtures/cpp/macros.c:12:10 punctuator '[' macro
+tests/component/fixtures/cpp/macros.c:12:10 number '0' macro
+tests/component/fixtures/cpp/macros.c:12:10 punctuator ']' macro
+tests/component/fixtures/cpp/macros.c:12:10 punctuator ')' macro
+tests/component/fixtures/cpp/macros.c:12:10 punctuator ')' macro
+tests/component/fixtures/cpp/macros.c:12:10 punctuator ')' macro
+tests/component/fixtures/cpp/macros.c:12:10 punctuator ')' macro
+tests/component/fixtures/cpp/macros.c:12:18 punctuator '%'
+tests/component/fixtures/cpp/macros.c:12:20 identifier 'f' macro
+tests/component/fixtures/cpp/macros.c:12:20 punctuator '(' macro
+tests/component/fixtures/cpp/macros.c:12:20 number '2' macro
+tests/component/fixtures/cpp/macros.c:12:20 punctuator '*' macro
+tests/component/fixtures/cpp/macros.c:12:20 punctuator '(' macro
+tests/component/fixtures/cpp/macros.c:12:20 number '0' macro
+tests/component/fixtures/cpp/macros.c:12:20 punctuator ')' macro
+tests/component/fixtures/cpp/macros.c:12:20 punctuator ')' macro
+tests/component/fixtures/cpp/macros.c:12:20 punctuator '+' macro
+tests/component/fixtures/cpp/macros.c:12:20 identifier 't' macro
+tests/component/fixtures/cpp/macros.c:12:34 punctuator '('
+tests/component/fixtures/cpp/macros.c:12:35 number '1'
+tests/component/fixtures/cpp/macros.c:12:36 punctuator ')'
+tests/component/fixtures/cpp/macros.c:12:37 punctuator ';'
+tests/component/fixtures/cpp/macros.c:13:1 identifier 'f' macro
+tests/component/fixtures/cpp/macros.c:13:1 punctuator '(' macro
+tests/component/fixtures/cpp/macros.c:13:1 number '2' macro
+tests/component/fixtures/cpp/macros.c:13:1 punctuator '*' macro
+tests/component/fixtures/cpp/macros.c:13:1 punctuator '(' macro
+tests/component/fixtures/cpp/macros.c:13:1 number '2' macro
+tests/component/fixtures/cpp/macros.c:13:1 punctuator '+' macro
+tests/component/fixtures/cpp/macros.c:13:1 punctuator '(' macro
+tests/component/fixtures/cpp/macros.c:13:1 number '3' macro
+tests/component/fixtures/cpp/macros.c:13:1 punctuator ',' macro
+tests/component/fixtures/cpp/macros.c:13:1 number '4' macro
+tests/component/fixtures/cpp/macros.c:13:1 punctuator ')' macro
+tests/component/fixtures/cpp/macros.c:13:1 punctuator '-' macro
+tests/component/fixtures/cpp/macros.c:13:1 number '0' macro
+tests/component/fixtures/cpp/macros.c:13:1 punctuator ',' macro
+tests/component/fixtures/cpp/macros.c:13:1 number '1' macro
+tests/component/fixtures/cpp/macros.c:13:1 punctuator ')' macro
+tests/component/fixtures/cpp/macros.c:13:1 punctuator ')' macro
+tests/component/fixtures/cpp/macros.c:13:14 punctuator '|'
+tests/component/fixtures/cpp/macros.c:13:16 identifier 'f' macro
+tests/component/fixtures/cpp/macros.c:13:16 punctuator '(' macro
+tests/component/fixtures/cpp/macros.c:13:16 number '2' macro
+tests/component/fixtures/cpp/macros.c:13:16 punctuator '*' macro
+tests/component/fixtures/cpp/macros.c:13:16 punctuator '(' macro
+tests/component/fixtures/cpp/macros.c:13:16 punctuator '~' macro
+tests/component/fixtures/cpp/macros.c:13:16 number '5' macro
+tests/component/fixtures/cpp/macros.c:13:16 punctuator ')' macro
+tests/component/fixtures/cpp/macros.c:13:16 punctuator ')' macro
+tests/component/fixtures/cpp/macros.c:13:21 punctuator '&'
+tests/component/fixtures/cpp/macros.c:13:23 identifier 'f' macro
+tests/component/fixtures/cpp/macros.c:13:23 punctuator '(' macro
+tests/component/fixtures/cpp/macros.c:13:23 number '2' macro
+tests/component/fixtures/cpp/macros.c:13:23 punctuator '*' macro
+tests/component/fixtures/cpp/macros.c:13:23 punctuator '(' macro
+tests/component/fixtures/cpp/macros.c:13:23 number '0' macro
+tests/component/fixtures/cpp/macros.c:13:23 punctuator ',' macro
+tests/component/fixtures/cpp/macros.c:13:23 number '1' macro
+tests/component/fixtures/cpp/macros.c:13:23 punctuator ')' macro
+tests/component/fixtures/cpp/macros.c:13:23 punctuator ')' macro
+tests/component/fixtures/cpp/macros.c:14:5 punctuator '^'
+tests/component/fixtures/cpp/macros.c:14:6 identifier 'm' macro
+tests/component/fixtures/cpp/macros.c:14:6 punctuator '(' macro
+tests/component/fixtures/cpp/macros.c:14:6 number '0' macro
+tests/component/fixtures/cpp/macros.c:14:6 punctuator ',' macro
+tests/component/fixtures/cpp/macros.c:14:6 number '1' macro
+tests/component/fixtures/cpp/macros.c:14:6 punctuator ')' macro
+tests/component/fixtures/cpp/macros.c:14:10 punctuator ';'
+tests/component/fixtures/cpp/macros.c:25:1 identifier 'printf' macro
+tests/component/fixtures/cpp/macros.c:25:1 punctuator '(' macro
+tests/component/fixtures/cpp/macros.c:25:1 string literal '"x"' macro
+tests/component/fixtures/cpp/macros.c:25:1 string literal '"1"' macro
+tests/component/fixtures/cpp/macros.c:25:1 string literal '"= %d, x"' macro
+tests/component/fixtures/cpp/macros.c:25:1 string literal '"2"' macro
+tests/component/fixtures/cpp/macros.c:25:1 string literal '"= %s"' macro
+tests/component/fixtures/cpp/macros.c:25:1 punctuator ',' macro
+tests/component/fixtures/cpp/macros.c:25:1 identifier 'x1' macro
+tests/component/fixtures/cpp/macros.c:25:1 punctuator ',' macro
+tests/component/fixtures/cpp/macros.c:25:1 identifier 'x2' macro
+tests/component/fixtures/cpp/macros.c:25:1 punctuator ')' macro
+tests/component/fixtures/cpp/macros.c:25:12 punctuator ';'
+tests/component/fixtures/cpp/macros.c:26:1 identifier 'fputs'
+tests/component/fixtures/cpp/macros.c:26:6 punctuator '('
+tests/component/fixtures/cpp/macros.c:26:7 string literal '"strncmp(\"abc\\0d\", \"abc\", '\\4') == 0"' macro
+tests/component/fixtures/cpp/macros.c:27:8 string literal '": @\n"' macro
+tests/component/fixtures/cpp/macros.c:27:18 punctuator ','
+tests/component/fixtures/cpp/macros.c:27:20 identifier 's'
+tests/component/fixtures/cpp/macros.c:27:21 punctuator ')'
+tests/component/fixtures/cpp/macros.c:27:22 punctuator ';'
+tests/component/fixtures/cpp/macros.c:28:1 string literal '"hello"' macro
+tests/component/fixtures/cpp/macros.c:28:16 punctuator ';'
+tests/component/fixtures/cpp/macros.c:29:1 string literal '"hello"' macro
+tests/component/fixtures/cpp/macros.c:29:1 string literal '", world"' macro
+tests/component/fixtures/cpp/macros.c:32:1 identifier 'int'
+tests/component/fixtures/cpp/macros.c:32:5 identifier 'j'
+tests/component/fixtures/cpp/macros.c:32:6 punctuator '['
+tests/component/fixtures/cpp/macros.c:32:7 punctuator ']'
+tests/component/fixtures/cpp/macros.c:32:9 punctuator '='
+tests/component/fixtures/cpp/macros.c:32:11 punctuator '{'
+tests/component/fixtures/cpp/macros.c:32:13 number '123' macro
+tests/component/fixtures/cpp/macros.c:32:21 punctuator ','
+tests/component/fixtures/cpp/macros.c:32:23 number '45' macro
+tests/component/fixtures/cpp/macros.c:32:30 punctuator ','
+tests/component/fixtures/cpp/macros.c:32:32 number '67' macro
+tests/component/fixtures/cpp/macros.c:32:39 punctuator ','
+tests/component/fixtures/cpp/macros.c:32:41 number '89' macro
+tests/component/fixtures/cpp/macros.c:32:48 punctuator ','
+tests/component/fixtures/cpp/macros.c:33:2 number '10' macro
+tests/component/fixtures/cpp/macros.c:33:9 punctuator ','
+tests/component/fixtures/cpp/macros.c:33:11 number '11' macro
+tests/component/fixtures/cpp/macros.c:33:18 punctuator ','
+tests/component/fixtures/cpp/macros.c:33:20 number '12' macro
+tests/component/fixtures/cpp/macros.c:33:27 punctuator ','
+tests/component/fixtures/cpp/macros.c:33:35 punctuator '}'
+tests/component/fixtures/cpp/macros.c:33:36 punctuator ';'
+tests/component/fixtures/cpp/macros.c:39:1 identifier 'fprintf' macro
+tests/component/fixtures/cpp/macros.c:39:1 punctuator '(' macro
+tests/component/fixtures/cpp/macros.c:39:1 identifier 'stderr' macro
+tests/component/fixtures/cpp/macros.c:39:1 punctuator ',' macro
+tests/component/fixtures/cpp/macros.c:39:1 string literal '"Flag"' macro
+tests/component/fixtures/cpp/macros.c:39:1 punctuator ')' macro
+tests/component/fixtures/cpp/macros.c:39:15 punctuator ';'
+tests/component/fixtures/cpp/macros.c:40:1 identifier 'fprintf' macro
+tests/component/fixtures/cpp/macros.c:40:1 punctuator '(' macro
+tests/component/fixtures/cpp/macros.c:40:1 identifier 'stderr' macro
+tests/component/fixtures/cpp/macros.c:40:1 punctuator ',' macro
+tests/component/fixtures/cpp/macros.c:40:1 string literal '"X = %d\n"' macro
+tests/component/fixtures/cpp/macros.c:40:1 punctuator ',' macro
+tests/component/fixtures/cpp/macros.c:40:1 number '2' macro
+tests/component/fixtures/cpp/macros.c:40:1 punctuator ')' macro
+tests/component/fixtures/cpp/macros.c:40:22 punctuator ';'
+tests/component/fixtures/cpp/macros.c:41:1 identifier 'puts' macro
+tests/component/fixtures/cpp/macros.c:41:1 punctuator '(' macro
+tests/component/fixtures/cpp/macros.c:41:1 string literal '"The first, second, and third items."' macro
+tests/component/fixtures/cpp/macros.c:41:1 punctuator ')' macro
+tests/component/fixtures/cpp/macros.c:41:46 punctuator ';'
+tests/component/fixtures/cpp/macros.c:42:1 punctuator '(' macro
+tests/component/fixtures/cpp/macros.c:42:1 punctuator '(' macro
+tests/component/fixtures/cpp/macros.c:42:1 number '2' macro
+tests/component/fixtures/cpp/macros.c:42:1 punctuator '>' macro
+tests/component/fixtures/cpp/macros.c:42:1 identifier 'y' macro
+tests/component/fixtures/cpp/macros.c:42:1 punctuator ')' macro
+tests/component/fixtures/cpp/macros.c:42:1 punctuator '?' macro
+tests/component/fixtures/cpp/macros.c:42:1 identifier 'puts' macro
+tests/component/fixtures/cpp/macros.c:42:1 punctuator '(' macro
+tests/component/fixtures/cpp/macros.c:42:1 string literal '"x>y"' macro
+tests/component/fixtures/cpp/macros.c:42:1 punctuator ')' macro
+tests/component/fixtures/cpp/macros.c:42:1 punctuator ':' macro
+tests/component/fixtures/cpp/macros.c:42:1 identifier 'printf' macro
+tests/component/fixtures/cpp/macros.c:42:1 punctuator '(' macro
+tests/component/fixtures/cpp/macros.c:42:1 string literal '"x is %d but y is %d"' macro
+tests/component/fixtures/cpp/macros.c:42:1 punctuator ',' macro
+tests/component/fixtures/cpp/macros.c:42:1 number '2' macro
+tests/component/fixtures/cpp/macros.c:42:1 punctuator ',' macro
+tests/component/fixtures/cpp/macros.c:42:1 identifier 'y' macro
+tests/component/fixtures/cpp/macros.c:42:1 punctuator ')' macro
+tests/component/fixtures/cpp/macros.c:42:1 punctuator ')' macro
+tests/component/fixtures/cpp/macros.c:42:41 punctuator ';'

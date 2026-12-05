@@ -1,0 +1,559 @@
+TranslationUnit
+  RecordDecl struct S size=8 align=4
+    Field x type=int offset=0
+    Field y type=int offset=4
+  VarDecl g type=int sc=none tentative external
+  VarDecl gl type=long sc=none tentative external
+  VarDecl gu type=unsigned int sc=none tentative external
+  VarDecl gc type=char sc=none tentative external
+  VarDecl gs type=short sc=none tentative external
+  VarDecl gf type=float sc=none tentative external
+  VarDecl gd type=double sc=none tentative external
+  VarDecl ga type=int [4] sc=none tentative external
+  VarDecl gp type=int * sc=none tentative external
+  VarDecl gs1 type=struct S sc=none tentative external
+  VarDecl gsp type=struct S * sc=none tentative external
+  FuncDecl arith type=int (void) sc=none external
+    CompoundStmt
+      DeclStmt
+        VarDecl i type=int sc=none
+          InitExpr
+            Binary + type=int
+              Ident g type=int lvalue
+              IntLit 1 type=int const=1
+      ExprStmt
+        Cast type=void
+          TargetType void
+          IntLit 0 type=int const=0
+      DeclStmt
+        VarDecl l type=long sc=none
+          InitExpr
+            Binary * type=long
+              Ident gl type=long lvalue
+              Implicit usual-arith type=long
+                IntLit 2 type=int const=2
+      DeclStmt
+        VarDecl u type=unsigned int sc=none
+          InitExpr
+            Binary - type=unsigned int
+              Ident gu type=unsigned int lvalue
+              Implicit usual-arith type=unsigned int
+                IntLit 1 type=int const=1
+      DeclStmt
+        VarDecl c type=char sc=none
+          InitExpr
+            Binary + type=int
+              Implicit int-promote type=int
+                Ident gc type=char lvalue
+              Implicit int-promote type=int
+                Ident gc type=char lvalue
+      DeclStmt
+        VarDecl s type=short sc=none
+          InitExpr
+            Binary * type=int
+              Implicit int-promote type=int
+                Ident gs type=short lvalue
+              Implicit int-promote type=int
+                Ident gs type=short lvalue
+      DeclStmt
+        VarDecl f type=float sc=none
+          InitExpr
+            Binary + type=float
+              Ident gf type=float lvalue
+              Implicit usual-arith type=float
+                Ident g type=int lvalue
+      DeclStmt
+        VarDecl d type=double sc=none
+          InitExpr
+            Binary / type=double
+              Ident gd type=double lvalue
+              FloatLit 2 type=double const=2
+      ExprStmt
+        Assign += type=int
+          Ident i type=int lvalue
+          IntLit 3 type=int const=3
+      ExprStmt
+        Assign -= type=int
+          Ident i type=int lvalue
+          IntLit 1 type=int const=1
+      ExprStmt
+        Assign *= type=int
+          Ident i type=int lvalue
+          IntLit 2 type=int const=2
+      ExprStmt
+        Assign /= type=int
+          Ident i type=int lvalue
+          IntLit 2 type=int const=2
+      ExprStmt
+        Assign %= type=int
+          Ident i type=int lvalue
+          IntLit 7 type=int const=7
+      ExprStmt
+        Assign <<= type=int
+          Ident i type=int lvalue
+          IntLit 2 type=int const=2
+      ExprStmt
+        Assign >>= type=int
+          Ident i type=int lvalue
+          IntLit 1 type=int const=1
+      ExprStmt
+        Assign &= type=int
+          Ident i type=int lvalue
+          IntLit 255 type=int const=255
+      ExprStmt
+        Assign |= type=int
+          Ident i type=int lvalue
+          IntLit 16 type=int const=16
+      ExprStmt
+        Assign ^= type=int
+          Ident i type=int lvalue
+          IntLit 1 type=int const=1
+      ReturnStmt
+        Cast type=int
+          TargetType int
+          Paren type=long
+            Binary + type=long
+              Binary + type=long
+                Binary + type=long
+                  Binary + type=long
+                    Binary + type=long
+                      Binary + type=long
+                        Implicit usual-arith type=long
+                          Ident i type=int lvalue
+                        Ident l type=long lvalue
+                      Cast type=long
+                        TargetType long
+                        Ident u type=unsigned int lvalue
+                    Implicit usual-arith type=long
+                      Implicit int-promote type=int
+                        Ident c type=char lvalue
+                  Implicit usual-arith type=long
+                    Implicit int-promote type=int
+                      Ident s type=short lvalue
+                Implicit usual-arith type=long
+                  Cast type=int
+                    TargetType int
+                    Ident f type=float lvalue
+              Implicit usual-arith type=long
+                Cast type=int
+                  TargetType int
+                  Ident d type=double lvalue
+  FuncDecl logic type=int (void) sc=none external
+    CompoundStmt
+      DeclStmt
+        VarDecl a type=int sc=none
+          InitExpr
+            Unary ! type=int
+              Ident g type=int lvalue
+      DeclStmt
+        VarDecl b type=int sc=none
+          InitExpr
+            Unary - type=int
+              Ident g type=int lvalue
+      DeclStmt
+        VarDecl c type=int sc=none
+          InitExpr
+            Unary ~ type=int
+              Ident g type=int lvalue
+      DeclStmt
+        VarDecl d type=int sc=none
+          InitExpr
+            Unary + type=int
+              Ident g type=int lvalue
+      DeclStmt
+        VarDecl e type=int sc=none
+          InitExpr
+            Binary && type=int
+              Ident g type=int lvalue
+              Ident gl type=long lvalue
+      DeclStmt
+        VarDecl f type=int sc=none
+          InitExpr
+            Binary || type=int
+              Ident g type=int lvalue
+              Ident gl type=long lvalue
+      DeclStmt
+        VarDecl h type=int sc=none
+          InitExpr
+            Cond type=int
+              Ident g type=int lvalue
+              IntLit 1 type=int const=1
+              IntLit 2 type=int const=2
+      DeclStmt
+        VarDecl i type=int sc=none
+          InitExpr
+            Binary + type=int
+              Binary + type=int
+                Binary + type=int
+                  Binary + type=int
+                    Binary + type=int
+                      Paren type=int
+                        Binary < type=int
+                          Implicit usual-arith type=long
+                            Ident g type=int lvalue
+                          Ident gl type=long lvalue
+                      Paren type=int
+                        Binary > type=int
+                          Implicit usual-arith type=long
+                            Ident g type=int lvalue
+                          Ident gl type=long lvalue
+                    Paren type=int
+                      Binary <= type=int
+                        Implicit usual-arith type=long
+                          Ident g type=int lvalue
+                        Ident gl type=long lvalue
+                  Paren type=int
+                    Binary >= type=int
+                      Implicit usual-arith type=long
+                        Ident g type=int lvalue
+                      Ident gl type=long lvalue
+                Paren type=int
+                  Binary == type=int
+                    Implicit usual-arith type=long
+                      Ident g type=int lvalue
+                    Ident gl type=long lvalue
+              Paren type=int
+                Binary != type=int
+                  Implicit usual-arith type=long
+                    Ident g type=int lvalue
+                  Ident gl type=long lvalue
+      ReturnStmt
+        Binary + type=int
+          Binary + type=int
+            Binary + type=int
+              Binary + type=int
+                Binary + type=int
+                  Binary + type=int
+                    Binary + type=int
+                      Ident a type=int lvalue
+                      Ident b type=int lvalue
+                    Ident c type=int lvalue
+                  Ident d type=int lvalue
+                Ident e type=int lvalue
+              Ident f type=int lvalue
+            Ident h type=int lvalue
+          Ident i type=int lvalue
+  FuncDecl incdec type=int (void) sc=none external
+    CompoundStmt
+      DeclStmt
+        VarDecl i type=int sc=none
+          InitExpr
+            IntLit 0 type=int const=0
+      DeclStmt
+        VarDecl a type=int sc=none
+          InitExpr
+            Postfix ++ type=int
+              Ident i type=int lvalue
+      DeclStmt
+        VarDecl b type=int sc=none
+          InitExpr
+            Postfix prefix ++ type=int
+              Ident i type=int lvalue
+      DeclStmt
+        VarDecl c type=int sc=none
+          InitExpr
+            Postfix -- type=int
+              Ident i type=int lvalue
+      DeclStmt
+        VarDecl d type=int sc=none
+          InitExpr
+            Postfix prefix -- type=int
+              Ident i type=int lvalue
+      ReturnStmt
+        Binary + type=int
+          Binary + type=int
+            Binary + type=int
+              Ident a type=int lvalue
+              Ident b type=int lvalue
+            Ident c type=int lvalue
+          Ident d type=int lvalue
+  FuncDecl pointers type=int (void) sc=none external
+    CompoundStmt
+      DeclStmt
+        VarDecl p type=int * sc=none
+          InitExpr
+            Ident ga type=int [4] lvalue
+      DeclStmt
+        VarDecl q type=int * sc=none
+          InitExpr
+            Binary + type=int *
+              Implicit array-decay type=int *
+                Ident ga type=int [4] lvalue
+              IntLit 2 type=int const=2
+      DeclStmt
+        VarDecl r type=int * sc=none
+          InitExpr
+            Binary + type=int *
+              Ident p type=int * lvalue
+              IntLit 1 type=int const=1
+      DeclStmt
+        VarDecl diff type=long sc=none
+          InitExpr
+            Binary - type=long
+              Ident q type=int * lvalue
+              Ident p type=int * lvalue
+      DeclStmt
+        VarDecl v type=int sc=none
+          InitExpr
+            Deref type=int lvalue
+              Ident p type=int * lvalue
+      DeclStmt
+        VarDecl w type=int sc=none
+          InitExpr
+            Deref type=int lvalue
+              Binary + type=int *
+                Ident p type=int * lvalue
+                IntLit 1 type=int const=1
+      DeclStmt
+        VarDecl pa type=int (*)[4] sc=none
+          InitExpr
+            AddrOf type=int (*)[4]
+              Ident ga type=int [4] lvalue
+      DeclStmt
+        VarDecl x type=int sc=none
+          InitExpr
+            Deref type=int lvalue
+              Binary + type=int *
+                Implicit array-decay type=int *
+                  Paren type=int [4] lvalue
+                    Deref type=int [4] lvalue
+                      Ident pa type=int (*)[4] lvalue
+                IntLit 0 type=int const=0
+      DeclStmt
+        VarDecl vp type=void * sc=none
+          InitExpr
+            Ident p type=int * lvalue
+      DeclStmt
+        VarDecl back type=int * sc=none
+          InitExpr
+            Ident vp type=void * lvalue
+      ReturnStmt
+        Binary + type=int
+          Binary + type=int
+            Binary + type=int
+              Binary + type=int
+                Binary + type=int
+                  Binary + type=int
+                    Cast type=int
+                      TargetType int
+                      Ident diff type=long lvalue
+                    Ident v type=int lvalue
+                  Ident w type=int lvalue
+                Ident x type=int lvalue
+              Paren type=int
+                Binary == type=int
+                  Ident back type=int * lvalue
+                  Ident p type=int * lvalue
+            Paren type=int
+              Binary != type=int
+                Ident r type=int * lvalue
+                Implicit ptr-conv type=int *
+                  IntLit 0 type=int const=0
+          Paren type=int
+            Binary != type=int
+              Ident vp type=void * lvalue
+              Implicit ptr-conv type=void *
+                IntLit 0 type=int const=0
+  FuncDecl members type=int (void) sc=none external
+    CompoundStmt
+      DeclStmt
+        VarDecl s type=struct S sc=none
+          InitList
+            Item
+              InitExpr
+                IntLit 1 type=int const=1
+            Item
+              InitExpr
+                IntLit 2 type=int const=2
+      DeclStmt
+        VarDecl p type=struct S * sc=none
+          InitExpr
+            AddrOf type=struct S *
+              Ident s type=struct S lvalue
+      DeclStmt
+        VarDecl a type=int sc=none
+          InitExpr
+            Member x type=int lvalue
+              Ident s type=struct S lvalue
+      DeclStmt
+        VarDecl b type=int sc=none
+          InitExpr
+            Member y arrow type=int lvalue
+              Ident p type=struct S * lvalue
+      ExprStmt
+        Assign = type=int
+          Member x arrow type=int lvalue
+            Ident p type=struct S * lvalue
+          Binary + type=int
+            Ident a type=int lvalue
+            Ident b type=int lvalue
+      ReturnStmt
+        Member x type=int lvalue
+          Ident s type=struct S lvalue
+  FuncDecl sizes type=int (void) sc=none external
+    CompoundStmt
+      DeclStmt
+        VarDecl a type=unsigned long sc=none
+          InitExpr
+            Sizeof type=unsigned long const=4
+              OperandType int
+      DeclStmt
+        VarDecl b type=unsigned long sc=none
+          InitExpr
+            Sizeof type=unsigned long const=1
+              OperandType char
+      DeclStmt
+        VarDecl c type=unsigned long sc=none
+          InitExpr
+            Sizeof type=unsigned long const=8
+              OperandType struct S
+      DeclStmt
+        VarDecl d type=unsigned long sc=none
+          InitExpr
+            Sizeof type=unsigned long const=16
+              OperandType int [4]
+              Ident ga type=int [4] lvalue
+      DeclStmt
+        VarDecl e type=unsigned long sc=none
+          InitExpr
+            Sizeof type=unsigned long const=4
+              OperandType int
+              Ident g type=int lvalue
+      DeclStmt
+        VarDecl f type=unsigned long sc=none
+          InitExpr
+            Sizeof type=unsigned long const=12
+              OperandType int [3]
+      ReturnStmt
+        Cast type=int
+          TargetType int
+          Paren type=unsigned long
+            Binary + type=unsigned long
+              Binary + type=unsigned long
+                Binary + type=unsigned long
+                  Binary + type=unsigned long
+                    Binary + type=unsigned long
+                      Ident a type=unsigned long lvalue
+                      Ident b type=unsigned long lvalue
+                    Ident c type=unsigned long lvalue
+                  Ident d type=unsigned long lvalue
+                Ident e type=unsigned long lvalue
+              Ident f type=unsigned long lvalue
+  FuncDecl inline_fn type=int (int) sc=static inline internal
+    ParamDecl x type=int sc=none
+    CompoundStmt
+      ReturnStmt
+        Binary + type=int
+          Ident x type=int lvalue
+          IntLit 1 type=int const=1
+  FuncDecl calls type=int (void) sc=none external
+    CompoundStmt
+      DeclStmt
+        VarDecl a type=int sc=none
+          InitExpr
+            Call type=int
+              Implicit func-decay type=int (*)(int)
+                Ident inline_fn type=int (int)
+              IntLit 1 type=int const=1
+      ReturnStmt
+        Ident a type=int lvalue
+  FuncDecl compound type=int (void) sc=none external
+    CompoundStmt
+      DeclStmt
+        VarDecl p type=int * sc=none
+          InitExpr
+            CompoundLit type=int [3] lvalue
+              LiteralType int [3]
+              InitList
+                Item
+                  InitExpr
+                    IntLit 1 type=int const=1
+                Item
+                  InitExpr
+                    IntLit 2 type=int const=2
+                Item
+                  InitExpr
+                    IntLit 3 type=int const=3
+      DeclStmt
+        VarDecl s type=struct S sc=none
+          InitExpr
+            CompoundLit type=struct S lvalue
+              LiteralType struct S
+              InitList
+                Item .x
+                  InitExpr
+                    IntLit 1 type=int const=1
+                Item .y
+                  InitExpr
+                    IntLit 2 type=int const=2
+      ReturnStmt
+        Binary + type=int
+          Binary + type=int
+            Deref type=int lvalue
+              Binary + type=int *
+                Ident p type=int * lvalue
+                IntLit 0 type=int const=0
+            Member x type=int lvalue
+              Ident s type=struct S lvalue
+          Member y type=int lvalue
+            Ident s type=struct S lvalue
+  FuncDecl comma_and_cast type=int (void) sc=none external
+    CompoundStmt
+      DeclStmt
+        VarDecl a type=int sc=none
+          InitExpr
+            Paren type=long
+              Comma type=long
+                Ident g type=int lvalue
+                Ident gl type=long lvalue
+      DeclStmt
+        VarDecl d type=double sc=none
+          InitExpr
+            Cast type=double
+              TargetType double
+              Ident g type=int lvalue
+      DeclStmt
+        VarDecl i type=int sc=none
+          InitExpr
+            Cast type=int
+              TargetType int
+              Ident gd type=double lvalue
+      DeclStmt
+        VarDecl c type=char sc=none
+          InitExpr
+            Cast type=char
+              TargetType char
+              Ident g type=int lvalue
+      DeclStmt
+        VarDecl u type=unsigned int sc=none
+          InitExpr
+            Cast type=unsigned int
+              TargetType unsigned int
+              Ident gl type=long lvalue
+      DeclStmt
+        VarDecl v type=void * sc=none
+          InitExpr
+            Cast type=void *
+              TargetType void *
+              Ident gp type=int * lvalue
+      ReturnStmt
+        Binary + type=int
+          Binary + type=int
+            Binary + type=int
+              Binary + type=int
+                Binary + type=int
+                  Ident a type=int lvalue
+                  Ident i type=int lvalue
+                Implicit int-promote type=int
+                  Ident c type=char lvalue
+              Cast type=int
+                TargetType int
+                Ident u type=unsigned int lvalue
+            Paren type=int
+              Binary != type=int
+                Ident v type=void * lvalue
+                Implicit ptr-conv type=void *
+                  IntLit 0 type=int const=0
+          Cast type=int
+            TargetType int
+            Ident d type=double lvalue

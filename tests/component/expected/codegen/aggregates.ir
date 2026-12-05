@@ -1,0 +1,433 @@
+module {
+  func @make_point(slot1, slot2) -> agg8 slot0 {
+    ; slot0 ret size 8 align 4
+    ; slot1 x size 4 align 4 param
+    ; slot2 y size 4 align 4 param
+    ; slot3 p size 8 align 4
+  bb0:
+    %0 = load i32 [slot1]
+    store i32 [slot3], %0
+    %1 = load i32 [slot2]
+    store i32 [slot3 +4], %1
+    memcpy void [slot0], [slot3], 8
+    ret %0
+  bb1:
+    ret
+  }
+  func @point_sum(slot0) -> i32 {
+    ; slot0 p size 8 align 4 param
+  bb0:
+    %0 = load i32 [slot0]
+    %1 = load i32 [slot0 +4]
+    %2 = add i32 %0, %1
+    ret %2
+  bb1:
+    ret 0
+  }
+  func @make_pair(slot1, slot2) -> agg16 slot0 {
+    ; slot0 ret size 16 align 8
+    ; slot1 a size 8 align 8 param
+    ; slot2 b size 8 align 8 param
+    ; slot3 p size 16 align 8
+  bb0:
+    memset void [slot3], 0, 16
+    %0 = load f64 [slot1]
+    store f64 [slot3], %0
+    %1 = load f64 [slot2]
+    store f64 [slot3 +8], %1
+    memcpy void [slot0], [slot3], 16
+    ret %0
+  bb1:
+    ret
+  }
+  func @pair_sum(slot0) -> f64 {
+    ; slot0 p size 16 align 8 param
+  bb0:
+    %0 = load f64 [slot0]
+    %1 = load f64 [slot0 +8]
+    %2 = add f64 %0, %1
+    ret %2
+  bb1:
+    ret 0
+  }
+  func @make_mixed(slot1, slot2) -> agg16 slot0 {
+    ; slot0 ret size 16 align 8
+    ; slot1 i size 4 align 4 param
+    ; slot2 d size 8 align 8 param
+    ; slot3 m size 16 align 8
+  bb0:
+    memset void [slot3], 0, 16
+    %0 = load i32 [slot1]
+    store i32 [slot3], %0
+    %1 = load f64 [slot2]
+    store f64 [slot3 +8], %1
+    memcpy void [slot0], [slot3], 16
+    ret %0
+  bb1:
+    ret
+  }
+  func @mixed_sum(slot0) -> f64 {
+    ; slot0 m size 16 align 8 param
+  bb0:
+    %0 = load i32 [slot0]
+    %1 = conv f64 si2f %0
+    %2 = load f64 [slot0 +8]
+    %3 = add f64 %1, %2
+    ret %3
+  bb1:
+    ret 0
+  }
+  func @make_small(slot1, slot2, slot3) -> agg3 slot0 {
+    ; slot0 ret size 3 align 1
+    ; slot1 a size 1 align 1 param
+    ; slot2 b size 1 align 1 param
+    ; slot3 c size 1 align 1 param
+    ; slot4 s size 3 align 1
+  bb0:
+    memset void [slot4], 0, 3
+    %0 = load i8 [slot1]
+    store i8 [slot4], %0
+    %1 = load i8 [slot2]
+    store i8 [slot4 +1], %1
+    %2 = load i8 [slot3]
+    store i8 [slot4 +2], %2
+    memcpy void [slot0], [slot4], 3
+    ret %0
+  bb1:
+    ret
+  }
+  func @small_sum(slot0) -> i32 {
+    ; slot0 s size 3 align 1 param
+  bb0:
+    %0 = load i8 [slot0]
+    %1 = conv i32 sext %0
+    %2 = load i8 [slot0 +1]
+    %3 = conv i32 sext %2
+    %4 = add i32 %1, %3
+    %5 = load i8 [slot0 +2]
+    %6 = conv i32 sext %5
+    %7 = add i32 %4, %6
+    ret %7
+  bb1:
+    ret 0
+  }
+  func @make_big(slot1) -> agg32 slot0 {
+    ; slot0 ret size 32 align 4
+    ; slot1 seed size 4 align 4 param
+    ; slot2 b size 32 align 4
+    ; slot3 i size 4 align 4
+  bb0:
+    store i32 [slot3], 0
+    jmp bb1
+  bb1:
+    %0 = load i32 [slot3]
+    %1 = cmp i32 slt %0, 8
+    br void %1, bb2, bb4
+  bb2:
+    %2 = load i32 [slot3]
+    %3 = mov i64 [slot2]
+    %4 = mov i64 4
+    %5 = conv i64 sext %2
+    %6 = mul i64 %5, %4
+    %7 = add i64 %3, %6
+    %8 = load i32 [slot1]
+    %9 = load i32 [slot3]
+    %10 = add i32 %8, %9
+    store i32 [%7], %10
+    jmp bb3
+  bb3:
+    %11 = load i32 [slot3]
+    %12 = mov i32 1
+    %13 = add i32 %11, %12
+    store i32 [slot3], %13
+    jmp bb1
+  bb4:
+    memcpy void [slot0], [slot2], 32
+    ret %0
+  bb5:
+    ret
+  }
+  func @big_sum(slot0) -> i32 {
+    ; slot0 b size 32 align 4 param
+    ; slot1 total size 4 align 4
+    ; slot2 i size 4 align 4
+  bb0:
+    store i32 [slot1], 0
+    store i32 [slot2], 0
+    jmp bb1
+  bb1:
+    %0 = load i32 [slot2]
+    %1 = cmp i32 slt %0, 8
+    br void %1, bb2, bb4
+  bb2:
+    %2 = load i32 [slot1]
+    %3 = load i32 [slot2]
+    %4 = mov i64 [slot0]
+    %5 = mov i64 4
+    %6 = conv i64 sext %3
+    %7 = mul i64 %6, %5
+    %8 = add i64 %4, %7
+    %9 = load i32 [%8]
+    %10 = add i32 %2, %9
+    store i32 [slot1], %10
+    jmp bb3
+  bb3:
+    %11 = load i32 [slot2]
+    %12 = mov i32 1
+    %13 = add i32 %11, %12
+    store i32 [slot2], %13
+    jmp bb1
+  bb4:
+    %14 = load i32 [slot1]
+    ret %14
+  bb5:
+    ret 0
+  }
+  func @bits_total(slot0) -> i32 {
+    ; slot0 b size 4 align 4 param
+  bb0:
+    %0 = load i32 [slot0]
+    %1 = conv i64 zext %0
+    %2 = shl i64 %1, 61
+    %3 = lshr i64 %2, 61
+    %4 = load i32 [slot0]
+    %5 = conv i64 zext %4
+    %6 = shl i64 %5, 56
+    %7 = lshr i64 %6, 59
+    %8 = add i32 %3, %7
+    %9 = load i32 [slot0]
+    %10 = conv i64 sext %9
+    %11 = shl i64 %10, 52
+    %12 = ashr i64 %11, 60
+    %13 = add i32 %8, %12
+    ret %13
+  bb1:
+    ret 0
+  }
+  func @main() -> i32 {
+    ; slot0 failures size 4 align 4
+    ; slot1 p size 8 align 4
+    ; slot2 call.ret size 8 align 4
+    ; slot3 pr size 16 align 8
+    ; slot4 call.ret size 16 align 8
+    ; slot5 m size 16 align 8
+    ; slot6 call.ret size 16 align 8
+    ; slot7 s size 3 align 1
+    ; slot8 call.ret size 3 align 1
+    ; slot9 b size 32 align 4
+    ; slot10 call.ret size 32 align 4
+    ; slot11 bits size 4 align 4
+    ; slot12 v size 4 align 4
+  bb0:
+    store i32 [slot0], 0
+    memset void [slot1], 0, 8
+    call i64 @make_point(3, 4) -> slot2
+    memcpy void [slot1], [slot2], 8
+    %0 = load i32 [slot1]
+    %1 = cmp i32 ne %0, 3
+    br void %1, bb1, bb5
+  bb1:
+    %6 = load i32 [slot0]
+    %7 = mov i32 1
+    %8 = add i32 %6, %7
+    store i32 [slot0], %8
+    jmp bb3
+  bb2:
+    jmp bb3
+  bb3:
+    memset void [slot3], 0, 16
+    call i64 @make_pair(1.5, 2.25) -> slot4
+    memcpy void [slot3], [slot4], 16
+    %9 = load f64 [slot3]
+    %10 = cmp f64 ne %9, 1.5
+    br void %10, bb6, bb10
+  bb4:
+    %4 = call i32 @point_sum([slot1] agg8)
+    %5 = cmp i32 ne %4, 7
+    br void %5, bb1, bb2
+  bb5:
+    %2 = load i32 [slot1 +4]
+    %3 = cmp i32 ne %2, 4
+    br void %3, bb1, bb4
+  bb6:
+    %15 = load i32 [slot0]
+    %16 = mov i32 1
+    %17 = add i32 %15, %16
+    store i32 [slot0], %17
+    jmp bb8
+  bb7:
+    jmp bb8
+  bb8:
+    memset void [slot5], 0, 16
+    call i64 @make_mixed(2, 0.5) -> slot6
+    memcpy void [slot5], [slot6], 16
+    %18 = load i32 [slot5]
+    %19 = cmp i32 ne %18, 2
+    br void %19, bb11, bb15
+  bb9:
+    %13 = call f64 @pair_sum([slot3] agg16)
+    %14 = cmp f64 ne %13, 3.75
+    br void %14, bb6, bb7
+  bb10:
+    %11 = load f64 [slot3 +8]
+    %12 = cmp f64 ne %11, 2.25
+    br void %12, bb6, bb9
+  bb11:
+    %24 = load i32 [slot0]
+    %25 = mov i32 1
+    %26 = add i32 %24, %25
+    store i32 [slot0], %26
+    jmp bb13
+  bb12:
+    jmp bb13
+  bb13:
+    memset void [slot7], 0, 3
+    %27 = mov i32 1
+    %28 = conv i8 trunc %27
+    %29 = mov i32 2
+    %30 = conv i8 trunc %29
+    %31 = mov i32 3
+    %32 = conv i8 trunc %31
+    call i64 @make_small(%28, %30, %32) -> slot8
+    memcpy void [slot7], [slot8], 3
+    %33 = load i8 [slot7]
+    %34 = conv i32 sext %33
+    %35 = cmp i32 ne %34, 1
+    br void %35, bb16, bb21
+  bb14:
+    %22 = call f64 @mixed_sum([slot5] agg16)
+    %23 = cmp f64 ne %22, 2.5
+    br void %23, bb11, bb12
+  bb15:
+    %20 = load f64 [slot5 +8]
+    %21 = cmp f64 ne %20, 0.5
+    br void %21, bb11, bb14
+  bb16:
+    %44 = load i32 [slot0]
+    %45 = mov i32 1
+    %46 = add i32 %44, %45
+    store i32 [slot0], %46
+    jmp bb18
+  bb17:
+    jmp bb18
+  bb18:
+    memset void [slot9], 0, 32
+    call i64 @make_big(10) -> slot10
+    memcpy void [slot9], [slot10], 32
+    %47 = call i32 @big_sum([slot9] agg32)
+    %48 = add i32 10, 11
+    %49 = add i32 %48, 12
+    %50 = add i32 %49, 13
+    %51 = add i32 %50, 14
+    %52 = add i32 %51, 15
+    %53 = add i32 %52, 16
+    %54 = add i32 %53, 17
+    %55 = cmp i32 ne %47, %54
+    br void %55, bb22, bb23
+  bb19:
+    %42 = call i32 @small_sum([slot7] agg3)
+    %43 = cmp i32 ne %42, 6
+    br void %43, bb16, bb17
+  bb20:
+    %39 = load i8 [slot7 +2]
+    %40 = conv i32 sext %39
+    %41 = cmp i32 ne %40, 3
+    br void %41, bb16, bb19
+  bb21:
+    %36 = load i8 [slot7 +1]
+    %37 = conv i32 sext %36
+    %38 = cmp i32 ne %37, 2
+    br void %38, bb16, bb20
+  bb22:
+    %56 = load i32 [slot0]
+    %57 = mov i32 1
+    %58 = add i32 %56, %57
+    store i32 [slot0], %58
+    jmp bb24
+  bb23:
+    jmp bb24
+  bb24:
+    %59 = mov i32 5
+    %60 = load i32 [slot11]
+    %61 = conv i64 zext %60
+    %62 = and i64 %61, -8
+    %63 = conv i64 zext %59
+    %64 = and i64 %63, 7
+    %65 = or i64 %62, %64
+    %66 = conv i32 trunc %65
+    store i32 [slot11], %66
+    %67 = mov i32 20
+    %68 = load i32 [slot11]
+    %69 = conv i64 zext %68
+    %70 = and i64 %69, -249
+    %71 = conv i64 zext %67
+    %72 = and i64 %71, 31
+    %73 = shl i64 %72, 3
+    %74 = or i64 %70, %73
+    %75 = conv i32 trunc %74
+    store i32 [slot11], %75
+    %76 = neg i32 3
+    %77 = load i32 [slot11]
+    %78 = conv i64 zext %77
+    %79 = and i64 %78, -3841
+    %80 = conv i64 sext %76
+    %81 = and i64 %80, 15
+    %82 = shl i64 %81, 8
+    %83 = or i64 %79, %82
+    %84 = conv i32 trunc %83
+    store i32 [slot11], %84
+    %85 = call i32 @bits_total([slot11] agg4)
+    %86 = add i32 5, 20
+    %87 = sub i32 %86, 3
+    %88 = cmp i32 ne %85, %87
+    br void %88, bb25, bb26
+  bb25:
+    %89 = load i32 [slot0]
+    %90 = mov i32 1
+    %91 = add i32 %89, %90
+    store i32 [slot0], %91
+    jmp bb27
+  bb26:
+    jmp bb27
+  bb27:
+    store i32 [slot12], 0
+    store f32 [slot12], 1
+    %92 = mov i64 [slot12]
+    %93 = mov i32 3
+    %94 = mov i64 1
+    %95 = conv i64 sext %93
+    %96 = mul i64 %95, %94
+    %97 = add i64 %92, %96
+    %98 = load i8 [%97]
+    %99 = conv i32 sext %98
+    %100 = cmp i32 ne %99, 63
+    br void %100, bb28, bb31
+  bb28:
+    %113 = load i32 [slot0]
+    %114 = mov i32 1
+    %115 = add i32 %113, %114
+    store i32 [slot0], %115
+    jmp bb30
+  bb29:
+    jmp bb30
+  bb30:
+    %116 = load i32 [slot0]
+    ret %116
+  bb31:
+    %101 = mov i64 [slot12]
+    %102 = mov i32 2
+    %103 = mov i64 1
+    %104 = conv i64 sext %102
+    %105 = mul i64 %104, %103
+    %106 = add i64 %101, %105
+    %107 = load i8 [%106]
+    %108 = conv i32 sext %107
+    %109 = mov i32 128
+    %110 = conv i8 trunc %109
+    %111 = conv i32 sext %110
+    %112 = cmp i32 ne %108, %111
+    br void %112, bb28, bb29
+  bb32:
+    ret 0
+  }
+}
