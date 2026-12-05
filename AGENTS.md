@@ -87,3 +87,4 @@ make test-unit / test-component / test-system / test-sanitize
   behaviour changes.
 - `README.md` documents the command line; keep it in step with
   `src/driver/options.c`.
+- Any code change shall be on a branch instead of directly on master/main branch.
