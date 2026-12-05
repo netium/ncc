@@ -24,6 +24,8 @@ bool proc_run(Arena *arena, char *const argv[], const char *cwd, int timeout_ms,
 
 char *test_read_file(Arena *arena, const char *path, size_t *len);
 bool  test_write_file(const char *path, const char *data, size_t len);
+bool  test_write_text(const char *path, const char *text);
+bool  test_mkdir(const char *path);
 bool  test_file_exists(const char *path);
 char *test_path_join(Arena *arena, const char *a, const char *b);
 

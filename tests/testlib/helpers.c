@@ -108,6 +108,16 @@ bool test_write_file(const char *path, const char *data, size_t len)
     return ok;
 }
 
+bool test_write_text(const char *path, const char *text)
+{
+    return test_write_file(path, text, strlen(text));
+}
+
+bool test_mkdir(const char *path)
+{
+    return mkdir(path, 0755) == 0;
+}
+
 bool test_file_exists(const char *path)
 {
     struct stat st;
@@ -344,6 +354,16 @@ static const char *line_at(const char *s, size_t len, size_t pos, size_t *llen)
 bool test_golden(Arena *arena, const char *path, const char *actual, size_t len)
 {
     if (getenv("NCC_TEST_UPDATE_GOLDEN")) {
+        char *copy = (char *)malloc(strlen(path) + 1);
+        if (copy) {
+            strcpy(copy, path);
+            char *slash = strrchr(copy, '/');
+            if (slash) {
+                *slash = '\0';
+                mkdir_p(copy);
+            }
+            free(copy);
+        }
         if (!test_write_file(path, actual, len)) {
             test_fail(__FILE__, __LINE__, "cannot write golden file %s", path);
             return false;

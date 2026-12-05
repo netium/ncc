@@ -1,0 +1,24 @@
+tests/component/fixtures/cpp/strings.c:9:1 string literal '"a b"' macro
+tests/component/fixtures/cpp/strings.c:9:8 string literal '"spaced out"' macro
+tests/component/fixtures/cpp/strings.c:9:28 string literal '"\"quoted \\n\""' macro
+tests/component/fixtures/cpp/strings.c:9:43 string literal '"'c'"' macro
+tests/component/fixtures/cpp/strings.c:9:50 string literal '"EMPTY"' macro
+tests/component/fixtures/cpp/strings.c:10:1 string literal '"value"' macro
+tests/component/fixtures/cpp/strings.c:10:10 string literal '"NAME"' macro
+tests/component/fixtures/cpp/strings.c:11:1 identifier 'value' macro
+tests/component/fixtures/cpp/strings.c:11:11 number '12' macro
+tests/component/fixtures/cpp/strings.c:11:19 punctuator '++' macro
+tests/component/fixtures/cpp/strings.c:11:27 identifier 'EMPTYx' macro
+tests/component/fixtures/cpp/strings.c:12:1 identifier 'f' macro
+tests/component/fixtures/cpp/strings.c:12:1 punctuator '(' macro
+tests/component/fixtures/cpp/strings.c:12:1 number '1' macro
+tests/component/fixtures/cpp/strings.c:12:1 punctuator ',' macro
+tests/component/fixtures/cpp/strings.c:12:1 number '2' macro
+tests/component/fixtures/cpp/strings.c:12:1 punctuator ',' macro
+tests/component/fixtures/cpp/strings.c:12:1 number '3' macro
+tests/component/fixtures/cpp/strings.c:12:1 punctuator ')' macro
+tests/component/fixtures/cpp/strings.c:13:1 identifier 'f' macro
+tests/component/fixtures/cpp/strings.c:13:1 punctuator '(' macro
+tests/component/fixtures/cpp/strings.c:13:1 punctuator ')' macro
+tests/component/fixtures/cpp/strings.c:14:1 string literal '"1 + 2 * 3"' macro
+tests/component/fixtures/cpp/strings.c:15:1 string literal '"a b"' macro

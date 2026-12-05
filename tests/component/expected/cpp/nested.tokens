@@ -1,0 +1,5 @@
+/Users/bzhou/source/repos/ncc/tests/component/fixtures/cpp/nested/inner.h:1:1 identifier 'inner_marker'
+/Users/bzhou/source/repos/ncc/tests/component/fixtures/cpp/nested/outer.h:4:1 identifier 'outer_marker'
+tests/component/fixtures/cpp/nested.c:3:1 identifier 'int'
+tests/component/fixtures/cpp/nested.c:3:5 identifier 'main_marker'
+tests/component/fixtures/cpp/nested.c:3:16 punctuator ';'

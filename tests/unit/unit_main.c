@@ -7,6 +7,10 @@ void register_hashmap_tests(TestRegistry *r);
 void register_intern_tests(TestRegistry *r);
 void register_source_tests(TestRegistry *r);
 void register_diag_tests(TestRegistry *r);
+void register_lexer_tests(TestRegistry *r);
+void register_cpp_macro_tests(TestRegistry *r);
+void register_cpp_expr_tests(TestRegistry *r);
+void register_cpp_directive_tests(TestRegistry *r);
 
 static void register_all(TestRegistry *r)
 {
@@ -17,6 +21,10 @@ static void register_all(TestRegistry *r)
     register_intern_tests(r);
     register_source_tests(r);
     register_diag_tests(r);
+    register_lexer_tests(r);
+    register_cpp_macro_tests(r);
+    register_cpp_expr_tests(r);
+    register_cpp_directive_tests(r);
 }
 
 int main(int argc, char **argv)
