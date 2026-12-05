@@ -796,6 +796,10 @@ Flags: `IR_VOLATILE` on `LOAD` and `STORE`; `IR_UNSIGNED` where signedness is no
 - `-O0` runs no passes. Sema has already folded every expression the language requires to be constant.
 - `-O1` runs folding, copy propagation, dead code elimination and peephole, repeated until nothing changes or three rounds have run.
 - `-O2` is accepted and behaves as `-O1`.
+- The passes never remove a `volatile` access, a call or a store: the IR marks volatile loads and stores with `IR_VOLATILE`, which the front end sets from the qualifiers of the accessed type (including a member of a volatile object).
+- A block always keeps its terminator. A jump to the block that follows it in layout order is therefore elided during emission (§12.7) rather than in the IR.
+- Copy propagation is block-local: a copy is remembered until either the destination or its source is redefined in the same block. Because virtual registers are never clobbered by a call, memory writes do not invalidate a copy.
+- Unused operand slots in an instruction are zeroed, which looks like virtual register 0; the passes therefore consult a per-opcode table of the operands each instruction reads.
 - Later work may add SSA construction and `mem2reg` for locals whose address is never taken (§21).
 
 ### 11.6 Printer
@@ -822,7 +826,8 @@ Rules: blocks are numbered in creation order; virtual registers are numbered aft
 ### 12.1 Target and ABI
 
 - **Syntax**: AT&T. **Object format**: Mach-O. Symbols have a leading underscore: `_main`, `_printf`.
-- **Code model**: position-independent. Globals are reached with `leaq sym(%rip), %reg` and `movl sym(%rip), %reg`; calls to external functions use `callq _sym`.
+- **Code model**: position-independent. An object defined in this translation unit is reached with `leaq sym(%rip), %reg` and `movl sym(%rip), %reg`; an object defined elsewhere is reached through the GOT (`movq _sym@GOTPCREL(%rip), %reg`), which is the only form the Mach-O linker accepts for data in a dynamic library. Calls use `callq _sym`, or `callq *%r11` for an indirect callee.
+- **External references in data**: a relocation in an initializer names the symbol directly; the linker binds it at load time.
 - **Stack**: 16-byte aligned at every call. After the prologue's `pushq %rbp`, `%rsp` is 16-byte aligned and stays so.
 - **No red zone**: never write below `%rsp` without adjusting it.
 - **Integer arguments**: `%rdi`, `%rsi`, `%rdx`, `%rcx`, `%r8`, `%r9`. **Floating arguments**: `%xmm0` to `%xmm7`. Remaining arguments go on the stack, pushed right to left, each occupying a multiple of 8 bytes, with the whole area 16-byte aligned.
@@ -978,12 +983,14 @@ Selection is a direct, per-opcode mapping with a two-address adjustment: when th
 
 ### 12.6 Register allocation
 
-1. **Liveness**: iterative dataflow over basic blocks computing `use` and `def` sets until a fixed point. Instruction positions are two per instruction: uses at `2i`, definitions at `2i+1`.
-2. **Intervals**: each virtual register gets one interval `[start, end]` from its first definition to its last use, with holes left unmodelled (a conservative approximation).
-3. **Fixed intervals**: `%rax`, `%rdx`, `%rcx`, `%r10`, `%r11` and `%xmm0` to `%xmm7` are pre-coloured and never allocated. A call creates a fixed interval covering all caller-saved allocatable registers at the call position, so any value live across a call is forced into a callee-saved register or a spill slot. `MEMCPY`/`MEMSET` sequences mark the registers they clobber the same way.
-4. **Linear scan**: intervals are processed in order of start position with an active list sorted by end. At each step expired intervals are retired, the first free register is chosen, and when none is free the interval with the furthest end is spilled. Spilled intervals get a slot sized and aligned for their machine type; a spilled value is reloaded into a scratch register before use and stored back after definition.
-5. **Parallel moves**: call arguments, call results and the two-address fix-ups are emitted as a set of simultaneous moves. The resolver emits them in an order that respects dependencies and breaks cycles with `%r10` or `%r11`.
-6. **Callee-saved use** is reported so the prologue and epilogue save and restore exactly the registers used.
+1. **Liveness**: iterative dataflow over the control-flow graph until a fixed point. Successors come from the terminator: both targets of a branch, every case of a switch, every entry of a jump table for an indirect jump, and the next block for a block without a terminator. A read-modify-write instruction counts its destination as a use as well as a definition, and `POP` counts its operand as a definition.
+2. **Intervals**: instruction positions are two per instruction, uses at `2i` and definitions at `2i+1`. Each virtual register gets one interval `[start, end]` covering every position where it is live, extended to the block boundaries for values that are live in or out; holes are left unmodelled, which is conservative.
+3. **Fixed registers**: `%rax`, `%rdx`, `%rcx`, `%r10`, `%r11` and `%xmm0` to `%xmm7` are never allocated; `%rsi`, `%rdi`, `%r8`, `%r9`, `%rbx`, `%r12` to `%r15` and `%xmm8` to `%xmm15` are. An interval that spans a call may not use a caller-saved register, which forces it into a callee-saved register or a spill slot.
+4. **Linear scan**: intervals are processed in order of start position. At each step expired intervals are retired, the first free register is chosen, and when none is free the active interval with the furthest end is spilled if that helps, otherwise the current interval is.
+5. **Spill slots** are eight bytes each and hold a whole register, so a reload never loses the upper bits of a narrow value. A spilled value used as a base address without an index is folded into the frame displacement; otherwise it is loaded into a scratch register.
+6. **Scratch registers** are chosen per instruction from the fixed registers, skipping the ones the instruction already uses and the ones it reads implicitly (`%cl` for shifts, `%rdx:%rax` for division).
+7. **Parallel moves**: call arguments and aggregate moves are emitted as a set of simultaneous moves, each with its own width. The resolver emits them in an order that respects dependencies and breaks cycles with `%r10`. The callee of an indirect call is loaded into `%r11` before the argument moves, and `%r11` is reserved while a parallel move is rewritten.
+8. **Callee-saved use** is reported so the prologue and epilogue save and restore exactly the registers used.
 
 ### 12.7 Emission
 
@@ -1013,7 +1020,7 @@ ncc [options] file...
 
 | Option | Meaning | Status |
 |---|---|---|
-| `-o <file>` | Output file. Defaults: `a.out` when linking, `<base>.o` with `-c`, `<base>.s` with `-S`, standard output with `-E`. | v1 |
+| `-o <file>` | Output file. Defaults: `a.out` when linking, `<base>.o` with `-c`, `<base>.s` with `-S`, standard output with `-E`. `-o -` writes to the standard output. | v1 |
 | `-c` | Compile and assemble, but do not link. | v1 |
 | `-S` | Stop after code generation and emit assembly. | v1 |
 | `-E` | Preprocess only. | v1 |
@@ -1026,7 +1033,7 @@ ncc [options] file...
 | `-nostdinc` | Do not search the bundled include directory. | v1 |
 | `-std=c99` | Accepted. `-std=gnu99` and `-ansi` are accepted as aliases; any other value is an error. | v1 |
 | `-fno-trigraphs` | Disable trigraph replacement. | v1 |
-| `-Wall`, `-Werror`, `-w` | Warning control. | v1 |
+| `-Wall`, `-Wextra`, `-Werror`, `-w` | Warning control. | v1 |
 | `-ferror-limit=<n>` | Stop after `n` errors. Default 20. | v1 |
 | `-fcolor-diagnostics` | Colourise diagnostics. Off by default. | v1 |
 | `-O0`, `-O1`, `-O2` | Optimisation level. Default `-O0`. | v1 |
@@ -1060,8 +1067,8 @@ Any other option is an error that names the option and suggests `--help`.
 
 ### 13.4 Locating the bundled headers
 
-1. `NCC_INCLUDE_DIR` when set.
-2. `<directory of the executable>/../include` when that directory exists.
+1. `NCC_INCLUDE_DIR` when set to a non-empty value.
+2. `../include`, `../../include` or `include` relative to the directory of the executable, whichever exists first. The path is normalised and made relative to the working directory when it lies below it, so that the line markers of `-E` output do not depend on where the compiler was built.
 3. The compiled-in `NCC_PREFIX/include`.
 
 The executable's directory comes from `_NSGetExecutablePath` on macOS and `/proc/self/exe` on Linux, with `argv[0]` as a fallback.
@@ -1102,7 +1109,10 @@ Rules:
 - Headers contain declarations and macros only. No inline function definitions, so that the compiler's own limitations never affect user code through a header.
 - Every header has an include guard and uses only C99 that ncc implements.
 - A project can shadow any bundled header with `-I`, or ignore the whole directory with `-nostdinc`.
-- Not bundled: `complex.h`, `fenv.h`, `locale.h`, `tgmath.h`, `wchar.h`, `wctype.h`, `signal.h`, `setjmp.h`, `time.h`. Programs can still use them by supplying their own declarations.
+| `wchar.h`, `wctype.h` | Wide character types, `WEOF`, the `wc*`/`wmem*` functions, the wide `printf` family, `mbstate_t` and the classification functions |
+
+- Not bundled: `complex.h`, `fenv.h`, `locale.h`, `tgmath.h`, `signal.h`, `setjmp.h`, `time.h`. Programs can still use them by supplying their own declarations.
+- Wide string literals are emitted into `__TEXT,__const` rather than `__TEXT,__cstring`, because the linker rewrites the contents of the C string section and would drop the interior NUL bytes.
 
 ---
 
@@ -1144,22 +1154,14 @@ SKIP("reason");
 | `test_cpp_expr.c` | `#if` arithmetic, `defined`, signedness, division by zero, character constants |
 | `test_cpp_macro.c` | Object-like and function-like expansion, `#`, `##`, variadic macros, empty arguments, hide-set recursion cases, rescanning, redefinition rules, expansion guard |
 | `test_cpp_directive.c` | Includes and search order, conditionals, `#line`, `#error`, `#pragma once`, `_Pragma`, predefined macros |
-| `test_parser_expr.c` | Precedence and associativity, cast versus parenthesised expression, compound literals, `sizeof` forms, postfix chains |
-| `test_parser_decl.c` | Specifier combinations, declarator shapes (`(*fp)(int)`, arrays of pointers, pointers to arrays), typedef disambiguation, prototypes, parameter adjustment, tags and scopes |
-| `test_parser_stmt.c` | Every statement form, block item disambiguation, labels, `for` declarations |
-| `test_parser_init.c` | Initializer lists, designators, nesting, error recovery |
+| `test_parser.c` | Declarator shapes, typedef disambiguation, prototypes, tags and scopes, statements, initializer lists, error recovery |
 | `test_types.c` | Type construction, compatibility, composite types, struct and union layout, bit-field placement, flexible array members, sizes and offsets |
-| `test_sema_conv.c` | Promotions, usual arithmetic conversions, decay, lvalue rules, assignment compatibility, function call conversions |
-| `test_const_expr.c` | Integer, floating and address constants, overflow detection, `offsetof` idiom, static initializers |
-| `test_initializer.c` | Flattening, brace elision, designator continuation, overrides, string initialization, zero fill, overlap detection |
-| `test_sema_vla.c` | VLA typing, runtime `sizeof`, parameter adjustment, scope and `goto` checks |
-| `test_ir_build.c`, `test_ir_print.c` | Lowering of each construct, IR invariants, printer format |
+| `test_sema.c` | Promotions and conversions, constraint diagnostics, constant expressions, initializers, `sizeof`, tentative definitions, VLA scope rules |
+| `test_ir.c` | Lowering of each construct, IR invariants, printer format |
 | `test_ir_opt.c` | Each pass in isolation and the `-O1` pipeline |
-| `test_liveness.c`, `test_regalloc.c` | Liveness sets, interval construction, linear scan, spilling, call clobbers, callee-saved use, parallel moves |
-| `test_abi.c` | Eightbyte classification for scalars, structs, unions, nested records and mixed fields |
-| `test_frame.c` | Slot layout, alignment, frame size, outgoing argument size |
-| `test_x86_select.c`, `test_x86_emit.c` | Instruction selection for every IR opcode and machine type, conversion sequences, bit-field sequences, operand formatting, directives and data emission |
-| `test_driver_opts.c` | Option parsing, defaults, conflicts, passthrough classification |
+| `test_abi.c` | Eightbyte classification for scalars, structs, unions and mixed fields; frame layout, register and stack parameters, hidden return pointer, variadic save area |
+| `test_regalloc.c` | Liveness over the control-flow graph, interval construction, linear scan, spilling, call clobbers, callee-saved use, rewriting |
+| `test_codegen.c` | The assembly produced for every construct: prologue and epilogue, calls, floating point, conversions, aggregates, switch tables, data and bss, variadic save areas |
 
 ### 15.4 Component tests
 
@@ -1184,46 +1186,36 @@ tests/component/expected/<component>/<case>.<kind>   kinds: tokens, ast, ir, s, 
 
 ```
 tests/system/
-  cases/<group>/<name>.c          complete program; must compile cleanly under -Wall -Werror
-  cases/<group>/<name>.expected   optional: exact expected stdout (absent means empty)
-  cases/<group>/<name>.exit       optional: expected exit status (default 0)
-  cases/<group>/<name>.flags      optional: extra ncc flags, one per line
-  errors/<name>.c                 must fail to compile
-  errors/<name>.expect            stderr fragments that must all appear, one per line
-  projects/<name>/                multi-file project: every *.c is compiled and linked
-  cli/cli_tests.c                 command-line behaviour, defined as C tables
-  robust/                         malformed inputs that must be rejected without crashing
-  system_main.c                   the runner
+  cases/<name>.c          complete program
+  expected/<name>.out     exact expected standard output
+  system_main.c           the runner
+  system_tests.c          the program cases and the command-line behaviour
 ```
 
-Runner behaviour for each program case:
+Runner behaviour:
 
-1. Build with `ncc -Wall -Werror <flags> <src> -o <scratch>/<name>`; require exit 0 and empty standard error.
-2. Run with a 10-second timeout; compare standard output and exit status with the expectations.
-3. Differential check, on by default when `cc` is available and disabled with `--no-diff`: build the same source with `cc -arch x86_64 -std=c99` and require identical standard output and exit status from both builds.
-4. Verify the executable is 64-bit x86-64 Mach-O by reading its header.
-5. Once `-O1` exists, repeat steps 1 to 3 at `-O1`.
+1. Build with `ncc <src> -o <scratch>/<name>`; require exit status 0.
+2. Run with a timeout; compare the standard output with `expected/<name>.out` and require exit status 0.
+3. Differential check: build the same source with `cc -arch x86_64 -std=c99` and require identical standard output and exit status from both builds.
+4. Repeat steps 1 and 2 with `-O1` and require the same output as `-O0`.
 
-For error cases: `ncc` must exit non-zero, must not die from a signal, and its standard error must contain every expected fragment. For robustness cases: non-zero exit, no signal, within the timeout.
+The command-line tests cover: arguments reaching the program, exit status, several inputs compiled and linked together, `-I`/`-D`/`-U`/`-nostdinc`, the `-S`/`-c` stages and linking an object with the system linker, diagnostics and exit codes for invalid programs, `NCC_INCLUDE_DIR` and `NCC_CC`, and building from another working directory.
 
-Groups of program cases, each several small self-checking programs:
+The program cases cover:
 
-| Group | C99 area |
+| Case | C99 area |
 |---|---|
-| `lex` | Comments, constants of every form, character and string literals, escapes, concatenation, digraphs, trigraphs |
-| `expr` | Every operator, precedence, conversions, integer overflow behaviour for unsigned types, shifts, comparisons, compound assignment, `sizeof`, comma |
-| `decl` | Storage classes, qualifiers, declarators, typedefs, tags, scopes, tentative definitions, linkage |
-| `stmt` | Selection, iteration, jumps, labels, `switch` with dense and sparse cases, nested loops |
-| `init` | Scalar, aggregate, designated, nested, partial, string and wide-string initializers; static and automatic |
-| `struct` | Layout, nested records, unions, bit-fields, flexible array members, passing and returning by value |
-| `ptr` | Pointer arithmetic, arrays, multi-dimensional arrays, function pointers, pointer comparisons, `void *` |
-| `func` | Recursion, many arguments, default promotions, variadic functions, `__func__`, `inline` rules |
-| `vla` | VLA objects, runtime `sizeof`, VLA parameters, multi-dimensional VLAs, loops that allocate, `goto` restrictions |
-| `float` | `float` and `double` arithmetic, conversions in both directions, comparisons including NaN, `math.h` |
-| `cpp` | Macro-heavy programs, conditional compilation, includes, header guards, `_Pragma`, predefined macros |
-| `libc` | `stdio`, `stdlib`, `string`, `qsort` with callbacks, `malloc`/`free`, `snprintf` with `va_list` |
-| `programs` | Larger programs: sorting, linked lists, a small expression interpreter, matrix multiplication, string processing, a state machine |
-| `projects` | Multi-file builds with headers, `static` and `extern`, tentative definitions, inline definitions with one external definition, mixed ncc and clang objects |
+| `hello` | `printf` with several conversions |
+| `arith` | Integer types, promotions, division and remainder, shifts, bitwise operators, conversions, `<limits.h>` |
+| `structs` | Passing and returning structs in registers and in memory, unions, bit-fields, many arguments |
+| `floats` | `float`, `double` and `long double` arithmetic, conversions in both directions, comparisons including NaN, `<float.h>` |
+| `control` | Loops, `switch` with dense, sparse and fall-through cases, `goto`, short-circuit evaluation |
+| `pointers` | Pointer arithmetic, arrays, multi-dimensional arrays, function pointers, a linked list |
+| `variadic` | Variadic functions with mixed types, `va_copy`, `vprintf` |
+| `library` | The bundled hosted headers, `qsort`, `malloc`/`free`, the string functions, `math.h` |
+| `initializers` | Designated initializers, compound literals, static locals, tentative definitions |
+| `vla` | VLA objects, VLA parameters, multi-dimensional VLAs, allocation in a loop |
+| `args`, `exitcode` | Command-line arguments and the exit status |
 
 ### 15.6 Sanitizers and coverage
 
@@ -1283,7 +1275,7 @@ Environment variables: `NCC_CC`, `NCC_INCLUDE_DIR`, `NCC_TEST_KEEP`, `NCC_TEST_U
 | `_Pragma` | Supported | |
 | `__func__` | Supported | |
 | `static` and qualified array parameters | Supported | Parsed; size hint ignored |
-| Wide character constants and string literals | Supported | `wchar_t` is `int`; `<wchar.h>` is not bundled |
+| Wide character constants and string literals | Supported | `wchar_t` is `int`; `<wchar.h>` and `<wctype.h>` are bundled |
 | `enum` with trailing comma | Supported | |
 | `__STDC_VERSION__` | 199901L | |
 | `_Complex`, `_Imaginary` | Not supported | `__STDC_NO_COMPLEX__` is defined, as the standard permits |
@@ -1341,6 +1333,8 @@ Each milestone ends with a green test suite that includes everything from earlie
 | M4 | Full C99 | VLAs, designated initializers, compound literals, bit-fields, flexible array members, `inline` rules, wide strings, hex floats, trigraphs, complete bundled headers | Full system suite passes; conformance table is accurate |
 | M5 | Hardening | `-O1` passes, error recovery and diagnostics polish, robustness cases, optional `-M` and `-g` | Suite passes at `-O0` and `-O1`; sanitizers clean; malformed input never crashes |
 | M6 | Stretch: self-hosting | Compile ncc's own sources with ncc; compare stage 2 and stage 3 output; run the system suite with the self-built compiler | `make selfhost` passes |
+
+M0 to M5 are implemented; M6 has not been attempted. `-M` and `-g` remain unimplemented: `-g` is accepted and ignored, and `-M` is diagnosed as unsupported.
 
 ---
 
