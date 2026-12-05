@@ -1,7 +1,7 @@
 # 1 "tests/component/fixtures/cpp/headers.c"
-# 1 "/Users/bzhou/source/repos/ncc/build/../include/stdbool.h" 1
-# 5 "/Users/bzhou/source/repos/ncc/build/../include/stddef.h" 2
-# 1 "/Users/bzhou/source/repos/ncc/build/../include/stddef.h" 1
+# 1 "include/stdbool.h" 1
+# 5 "include/stddef.h" 2
+# 1 "include/stddef.h" 1
 
 
 
@@ -9,10 +9,10 @@
 typedef unsigned long size_t;
 typedef long ptrdiff_t;
 typedef int wchar_t;
-# 6 "/Users/bzhou/source/repos/ncc/build/../include/stdint.h" 2
-# 1 "/Users/bzhou/source/repos/ncc/build/../include/limits.h" 1
-# 6 "/Users/bzhou/source/repos/ncc/build/../include/stdint.h" 2
-# 1 "/Users/bzhou/source/repos/ncc/build/../include/stdint.h" 1
+# 6 "include/stdint.h" 2
+# 1 "include/limits.h" 1
+# 6 "include/stdint.h" 2
+# 1 "include/stdint.h" 1
 
 
 

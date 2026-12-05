@@ -57,3 +57,9 @@ void vec_clear(Vec *v)
 {
     v->len = 0;
 }
+
+void vec_pop(Vec *v)
+{
+    if (v->len)
+        v->len--;
+}

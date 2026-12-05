@@ -19,6 +19,7 @@ void *vec_push(Vec *v); /* returns a zeroed slot for the new element */
 void *vec_at(const Vec *v, size_t i);
 void  vec_reserve(Vec *v, size_t n);
 void  vec_clear(Vec *v);
+void  vec_pop(Vec *v);
 
 #define vec_len(v)              ((v)->len)
 #define vec_get(v, T, i)        (*(T *)vec_at((v), (i)))

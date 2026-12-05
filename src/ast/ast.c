@@ -26,6 +26,7 @@ Decl *ast_decl(Arena *a, DeclKind kind, const char *name, Type *type, SrcLoc loc
     d->loc = loc;
     d->sc = SC_NONE;
     d->linkage = LK_NONE;
+    d->ir_slot = -1;
     vec_init(&d->params, a, sizeof(Decl *));
     return d;
 }

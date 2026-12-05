@@ -4,8 +4,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "ast/ast_print.h"
+#include "codegen/cg.h"
+#include "ir/ir.h"
 #include "cpp/cpp.h"
 #include "driver/options.h"
 #include "lex/lexer.h"
@@ -107,6 +110,64 @@ static char *drv_read_stdin(size_t *len)
 
 /* ---- bundled include directory ---- */
 
+/* Collapses "." and ".." segments so that the path is stable. */
+static const char *drv_normalize(Arena *arena, const char *path)
+{
+    Vec parts;
+    vec_init(&parts, arena, sizeof(const char *));
+    const char *p = path;
+    bool absolute = *p == '/';
+    while (*p) {
+        while (*p == '/')
+            p++;
+        const char *start = p;
+        while (*p && *p != '/')
+            p++;
+        size_t len = (size_t)(p - start);
+        if (len == 0)
+            continue;
+        if (len == 1 && start[0] == '.')
+            continue;
+        if (len == 2 && start[0] == '.' && start[1] == '.') {
+            if (vec_len(&parts) > 0 &&
+                strcmp(vec_last(&parts, const char *), "..") != 0) {
+                parts.len--;
+                continue;
+            }
+        }
+        vec_push_val(&parts, const char *, arena_strndup(arena, start, len));
+    }
+    StrBuf sb;
+    sb_init(&sb, arena);
+    for (size_t i = 0; i < vec_len(&parts); i++) {
+        if (absolute || i > 0)
+            sb_putc(&sb, '/');
+        sb_puts(&sb, vec_get(&parts, const char *, i));
+    }
+    if (sb.len == 0)
+        sb_puts(&sb, absolute ? "/" : ".");
+    return sb_str(&sb);
+}
+
+/* Uses a path relative to the working directory when possible, so that the
+   line markers of the preprocessed output do not depend on where the
+   compiler was built. */
+static const char *drv_relativize(Arena *arena, const char *path)
+{
+    char cwd[4096];
+    if (!getcwd(cwd, sizeof cwd))
+        return path;
+    size_t n = strlen(cwd);
+    while (n > 1 && cwd[n - 1] == '/')
+        n--;
+    if (strncmp(path, cwd, n) != 0 || (path[n] != '/' && path[n] != '\0'))
+        return path;
+    const char *rel = path + n;
+    while (*rel == '/')
+        rel++;
+    return *rel ? arena_strdup(arena, rel) : path;
+}
+
 static const char *drv_find_include_dir(Driver *d)
 {
     if (d->opts->nostdinc)
@@ -117,10 +178,14 @@ static const char *drv_find_include_dir(Driver *d)
         return arena_strdup(arena, env);
     char buf[4096];
     if (plat_exe_dir(buf, sizeof buf)) {
-        const char *cand = arena_printf(arena, "%s../include", buf);
-        const char *probe = arena_printf(arena, "%s/stddef.h", cand);
-        if (plat_file_exists(probe))
-            return cand;
+        /* build/ncc, build/asan/ncc and an installed <prefix>/bin/ncc */
+        static const char *const rel[] = { "../include", "../../include", "include" };
+        for (size_t i = 0; i < sizeof rel / sizeof rel[0]; i++) {
+            const char *cand = arena_printf(arena, "%s%s", buf, rel[i]);
+            const char *probe = arena_printf(arena, "%s/stddef.h", cand);
+            if (plat_file_exists(probe))
+                return drv_relativize(arena, drv_normalize(arena, cand));
+        }
     }
     const char *cand = arena_printf(arena, "%s/include", NCC_PREFIX);
     const char *probe = arena_printf(arena, "%s/stddef.h", cand);
@@ -291,6 +356,18 @@ static bool drv_front_end(Driver *d, const InputFile *in, TranslationUnit **tu_o
     return ok;
 }
 
+static bool drv_assemble(Driver *d, const char *asm_path, const char *obj_path);
+
+static bool drv_codegen(Driver *d, IrModule *mod, const char *asm_path)
+{
+    FILE *out = drv_open_out(asm_path);
+    if (!out)
+        return false;
+    bool ok = cg_emit_module(mod, out, d->ctx->arena, &d->ctx->diag);
+    drv_close_out(out, asm_path);
+    return ok && !diag_has_errors(&d->ctx->diag);
+}
+
 static bool drv_compile_c(Driver *d, const InputFile *in, const char *out_path)
 {
     if (d->opts->stage == STAGE_PREPROCESS)
@@ -303,9 +380,30 @@ static bool drv_compile_c(Driver *d, const InputFile *in, const char *out_path)
     if (d->opts->stage == STAGE_SYNTAX || d->opts->dump_tokens || d->opts->dump_ast)
         return true;
 
-    /* Code generation is added by a later milestone. */
-    diag_report(&d->ctx->diag, ERR_UNSUPPORTED_OPTION, SRC_LOC_NONE, "code generation");
-    return false;
+    IrModule *mod = ir_build_module(sema, tu);
+    if (diag_has_errors(&d->ctx->diag))
+        return false;
+    if (d->opts->dump_ir) {
+        FILE *out = drv_open_out(NULL);
+        if (!out)
+            return false;
+        ir_print(mod, out);
+        drv_close_out(out, NULL);
+        return true;
+    }
+
+    if (d->opts->stage == STAGE_ASM)
+        return drv_codegen(d, mod, out_path);
+
+    const char *asm_path = drv_temp(d, ".s");
+    if (!drv_codegen(d, mod, asm_path))
+        return false;
+    const char *obj_path = d->opts->stage == STAGE_OBJECT ? out_path : drv_temp(d, ".o");
+    if (!drv_assemble(d, asm_path, obj_path))
+        return false;
+    if (d->opts->stage == STAGE_LINK)
+        vec_push_val(&d->objects, const char *, obj_path);
+    return true;
 }
 
 /* ---- external tools ---- */

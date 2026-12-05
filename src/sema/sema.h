@@ -55,6 +55,7 @@ typedef struct InitWrite {
     bool        is_const;
     Field      *field;    /* the bit-field written, or NULL */
     const char *data;     /* IW_STRING: bytes */
+    const char *sym;      /* IW_STRING: the literal's label */
     uint32_t    len;      /* IW_STRING: number of bytes */
     bool        wide;
 } InitWrite;

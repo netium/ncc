@@ -117,10 +117,22 @@ static bool add_string(Flat *f, Type *t, uint64_t off, Init *init)
             n = cap;
         }
     }
+    /* Give the literal a label so that the back end can reference it. */
+    Expr *lit = ast_expr(s->arena, EX_STRING, init->loc);
+    lit->u.str.data = init->u.str.data;
+    lit->u.str.len = init->u.str.len;
+    lit->u.str.wide = wide;
+    lit->type = wide ? ty_array(s->arena, ty_basic(TY_INT), init->u.str.len / 4)
+                     : ty_array(s->arena, ty_basic(TY_CHAR), init->u.str.len);
+    lit->is_lvalue = true;
+    vec_push_val(&s->tu->strings, Expr *, lit);
+    sema_check_expr(s, lit);
+
     InitWrite *w = new_write(f, off, t);
     w->kind = IW_STRING;
     w->size = n;
     w->data = init->u.str.data;
+    w->sym = lit->u.str.label;
     w->len = (uint32_t)n;
     w->wide = wide;
     w->is_const = true;

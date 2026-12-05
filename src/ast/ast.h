@@ -242,6 +242,7 @@ typedef struct CaseLabel {
     bool              is_default;
     SrcLoc            loc;
     Stmt             *stmt;
+    int               ir_block;   /* block assigned by the IR builder */
     struct CaseLabel *next;
 } CaseLabel;
 
@@ -281,9 +282,11 @@ struct Stmt {
             int64_t value;
             Expr   *value_expr;
             Stmt   *stmt;
+            int     ir_block;
         } case_;
         struct {
             Stmt *stmt;
+            int   ir_block;
         } default_;
         struct {
             const char *name;
@@ -338,7 +341,8 @@ struct Decl {
     Vec          params;       /* Decl * (DK_PARAM) of a function definition */
     Decl        *next;         /* next declaration in the same scope */
     int64_t      enum_value;
-    void        *cg;           /* back-end data */
+    int          ir_slot;      /* IR stack slot, -1 when unassigned */
+    void        *cg;           /* initializer plan */
 };
 
 /* ---- initializers ---- */

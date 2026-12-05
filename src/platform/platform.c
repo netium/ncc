@@ -3,8 +3,9 @@
 #include <stdio.h>
 #include <string.h>
 
-extern int   posix_spawn(int *pid, const char *path, const void *file_actions,
-                         const void *attrp, char *const argv[], char *const envp[]);
+/* posix_spawnp searches PATH, like execvp. */
+extern int   posix_spawnp(int *pid, const char *file, const void *file_actions,
+                          const void *attrp, char *const argv[], char *const envp[]);
 extern int   waitpid(int pid, int *status, int options);
 extern int   getpid(void);
 extern char **environ;
@@ -22,7 +23,7 @@ extern long readlink(const char *path, char *buf, unsigned long bufsiz);
 int plat_run(char *const argv[])
 {
     int pid = 0;
-    if (posix_spawn(&pid, argv[0], NULL, NULL, argv, environ) != 0)
+    if (posix_spawnp(&pid, argv[0], NULL, NULL, argv, environ) != 0)
         return -1;
     int status = 0;
     while (waitpid(pid, &status, 0) < 0)

@@ -985,9 +985,20 @@ static Decl *parse_function_definition(Parser *p, const char *name, SrcLoc name_
     d->saw_extern = spec->sc == SC_EXTERN;
     d->saw_non_inline = !spec->is_inline;
 
+    /* Declare the function before its body so that it can call itself. */
+    Decl *res = p_declare(p, d);
+    bool merged = res != d;
+    bool already_defined = merged && res->has_body;
+    if (merged) {
+        res->has_body = true;
+        res->is_definition = true;
+        d = res;
+    }
+
     Scope *outer = p->scope;
     Scope *body = scope_push(p->arena, outer, false);
     p->scope = body;
+    vec_clear(&d->params);
     for (size_t i = 0; i < vec_len(&type->param_decls); i++) {
         Decl *pd = vec_get(&type->param_decls, Decl *, i);
         if (scope_lookup_local(body, pd->name))
@@ -1034,10 +1045,13 @@ static Decl *parse_function_definition(Parser *p, const char *name, SrcLoc name_
     p->func_name = NULL;
     p->scope = outer;
 
-    Decl *res = p_declare(p, d);
+    /* A second definition of the same function is an error. */
+    if (already_defined)
+        p_error_at(p, name_loc, ERR_DUP_DECL, name);
+
     if (decls)
-        vec_push_val(decls, Decl *, res);
-    return res;
+        vec_push_val(decls, Decl *, d);
+    return d;
 }
 
 Decl *parse_declaration(Parser *p, bool file_scope, bool *is_func_def, Vec *decls)

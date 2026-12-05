@@ -355,12 +355,12 @@ TEST(cpp_macro, directive_in_expansion_is_not_a_directive)
 TEST(cpp_macro, expansion_budget)
 {
     CompilerContext *ctx = ctx_create(NULL);
-    uint32_t id = src_add_buffer(&ctx->src, "t.c",
-                                 "#define A0 A1 A1\n#define A1 A2 A2\n#define A2 A3 A3\n"
-                                 "#define A3 A4 A4\n#define A4 A5 A5\n#define A5 A6 A6\n"
-                                 "#define A6 A7 A7\n#define A7 A8 A8\n#define A8 A9 A9\n"
-                                 "#define A9 A10 A10\n#define A10 1 1\nA0\n",
-                                 200);
+    static const char src[] =
+        "#define A0 A1 A1\n#define A1 A2 A2\n#define A2 A3 A3\n"
+        "#define A3 A4 A4\n#define A4 A5 A5\n#define A5 A6 A6\n"
+        "#define A6 A7 A7\n#define A7 A8 A8\n#define A8 A9 A9\n"
+        "#define A9 A10 A10\n#define A10 1 1\nA0\n";
+    uint32_t id = src_add_buffer(&ctx->src, "t.c", src, sizeof src - 1);
     CppOptions co;
     memset(&co, 0, sizeof co);
     co.trigraphs = true;
